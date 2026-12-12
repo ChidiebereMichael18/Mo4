@@ -96,6 +96,8 @@ var aggro_radius := 0.0    # 0 = always active (Versus); >0 = stands guard until
 var alerted := true
 var post_pos := Vector3.ZERO
 var reposition_t := 0.0    # forces realistic running/flanking/dodging between bursts instead of spamming!
+var recent_hits := 0       # tracks consecutive hits taken so AI breaks out of combos with a dodge/shield!
+var recent_hits_t := 0.0
 
 
 func _ready() -> void:
@@ -128,6 +130,49 @@ func _ready() -> void:
 			anim.get_animation(c).loop_mode = Animation.LOOP_NONE
 	_build_hp_bar()
 	print("FIGHTER ready | team=", team, " element=", element, " scenes=", element_scenes.size(), " hit clip=", _clip(["hit", "hit_reaction"]), " death clip=", _clip(["death", "die"]))
+
+
+func apply_character_model(path: String) -> void:
+	if path == "" or not ResourceLoader.exists(path) or model == null or anim == null:
+		return
+	var ps: PackedScene = load(path)
+	if ps == null:
+		return
+	anim.stop()
+	var old_char := model.get_node_or_null("Character")
+	if old_char != null:
+		model.remove_child(old_char)
+		old_char.queue_free()
+	else:
+		for ch in model.get_children():
+			if ch.find_child("Skeleton3D", true, false) != null:
+				model.remove_child(ch)
+				ch.queue_free()
+				break
+	var new_char := ps.instantiate() as Node3D
+	if new_char == null:
+		return
+	new_char.name = "Character"
+	new_char.position.y = 0.16
+	model.add_child(new_char)
+	var skel: Skeleton3D = new_char.find_child("Skeleton3D", true, false) as Skeleton3D
+	var anim_root: Node = skel.get_parent() if skel != null else new_char
+	anim.root_node = anim.get_path_to(anim_root)
+	# Retarget all clips in this instance's AnimationLibrary to the new skeleton name
+	if anim.has_animation_library(""):
+		var lib := anim.get_animation_library("")
+		for cname in lib.get_animation_list():
+			var a := lib.get_animation(cname)
+			if a != null:
+				_retarget_anim_tracks(a)
+	anim.clear_caches()
+	hand = null
+	hand_l = null
+	foot = null
+	_ensure_bone_markers()
+	current_anim = ""
+	if anim.has_animation("idle"):
+		anim.play("idle")
 
 
 func _retarget_anim_tracks(a: Animation) -> void:
@@ -363,6 +408,9 @@ func _physics_process(delta: float) -> void:
 	inv = maxf(0.0, inv - delta)
 	stun = maxf(0.0, stun - delta)
 	reposition_t = maxf(0.0, reposition_t - delta)
+	recent_hits_t = maxf(0.0, recent_hits_t - delta)
+	if recent_hits_t <= 0.0:
+		recent_hits = 0
 	flinch = move_toward(flinch, 0.0, delta * 2.5)
 
 	if not is_on_floor():
@@ -473,24 +521,68 @@ func _alert_nearby_allies(radius := 22.0) -> void:
 				f.set("alerted", true)
 
 
-# ---------- Deciding what to do (Avatar Tactical AI: move, dodge, shield, flank — not mindless spam!) ----------
+# ---------- Deciding what to do (Smart Avatar Tactical AI: read player, counter, flank, element styles!) ----------
 func _think(dist: float, d: Dictionary) -> void:
-	# 1. React to incoming shots: smart Avatar defense (dodge twirl or elemental shield!)
+	# 1. Active defense: react to incoming shots OR break out after taking 2+ hits in a row!
 	var threat = _find_threat()
-	var react_chance := minf(float(d["react"]) + (0.20 if ai_role in ["flanker", "boss"] else 0.10), 0.92)
+	var react_chance := minf(float(d["react"]) + (0.28 if ai_role in ["flanker", "boss"] else 0.18), 0.94)
 	if threat != null and randf() < react_chance:
-		var prefer_guard := 0.58 if ai_role in ["sentinel", "vanguard"] else 0.25
+		var prefer_guard := 0.70 if (element == EARTH or ai_role == "sentinel") else (0.20 if element == AIR else 0.45)
 		if guard_cd <= 0.0 and randf() < prefer_guard:
 			_guard()
 		elif dodge_cd <= 0.0:
 			_dodge(threat)
+		elif is_on_floor() and jump_cd <= 0.0 and element == AIR:
+			velocity.y = 9.0
+			jump_cd = 1.4
 		return
 
-	# 2. If currently repositioning/flanking/retreating, prioritize athletic movement over firing
+	if recent_hits >= 2:
+		recent_hits = 0
+		if dodge_cd <= 0.0 and (element == AIR or randf() < 0.65):
+			_dodge({"direction": _flat_dir_to_player()})
+			reposition_t = randf_range(0.55, 0.95)
+			return
+		elif guard_cd <= 0.0:
+			_guard()
+			return
+
+	# 2. Read the player's state: punish openings or flank around shields!
+	var p_guarding: bool = bool(player.get("guarding"))
+	var p_down: bool = bool(player.get("down"))
+	var p_frozen: bool = float(player.get("frozen")) > 0.2
+	var p_vulnerable: bool = p_down or p_frozen
+
+	if p_vulnerable and dist < 30.0:
+		# Player is frozen or knocked down -> press the advantage immediately!
+		if special_cd <= 0.0 and dist > 7.0:
+			_special()
+			reposition_t = 0.7
+			return
+		if heavy_cd <= 0.0:
+			_heavy()
+			reposition_t = 0.6
+			return
+		if attack_cd <= 0.0:
+			_attack()
+			return
+
+	if p_guarding and dist < 24.0:
+		# Don't waste light shots into a shield: flank wide OR break guard with Heavy/Special!
+		if heavy_cd <= 0.0 and randf() < 0.55:
+			_heavy()
+			reposition_t = 0.8
+			return
+		mode = Mode.STRAFE
+		strafe_t = 1.4
+		reposition_t = 0.55
+		return
+
+	# 3. If currently repositioning/flanking/retreating, prioritize athletic movement over firing
 	var hp_ratio := health / maxf(max_health, 1.0)
 	if reposition_t > 0.0:
-		if ai_role == "flanker":
-			mode = Mode.SPRINT if dist > 18.0 else Mode.STRAFE
+		if ai_role == "flanker" or element == AIR:
+			mode = Mode.SPRINT if dist > 17.0 else Mode.STRAFE
 		elif ai_role == "sentinel":
 			mode = Mode.RETREAT if dist < 13.0 else Mode.STRAFE
 		elif hp_ratio < 0.35 and dist < 14.0:
@@ -499,42 +591,57 @@ func _think(dist: float, d: Dictionary) -> void:
 			mode = Mode.STRAFE if dist < 20.0 else Mode.CHASE
 		return
 
-	# 3. Role-based tactical spacing & proactive defense
+	# 4. Role & Element-based tactical spacing & proactive defense
+	var ideal_near := 13.0 if element == WATER else (8.5 if element == FIRE else (10.5 if element == EARTH else 12.0))
+	var ideal_far := 24.0 if element == WATER else (17.0 if element == FIRE else 21.0)
+
 	if ai_role == "sentinel":
-		# Corner/tower guards hold their post, raise shields when rushed, and pick deliberate shots
-		if dist < 9.5 and guard_cd <= 0.0 and randf() < 0.45:
+		if dist < 9.5 and guard_cd <= 0.0 and randf() < 0.50:
 			_guard()
-			reposition_t = 0.8
+			reposition_t = 0.75
 			return
-		if dist < 11.0 and dodge_cd <= 0.0 and randf() < 0.45:
+		if dist < 11.0 and dodge_cd <= 0.0 and randf() < 0.50:
 			_dodge({"direction": _flat_dir_to_player()})
+			reposition_t = 0.85
+			return
+	elif element == EARTH and dist < 9.5:
+		# Earthbenders punish close-range rushers with Heavy/Special or Earth Wall!
+		if special_cd <= 0.0 and randf() < 0.55:
+			_special()
 			reposition_t = 0.9
 			return
-	elif ai_role == "flanker":
-		# Agile flankers sprint around cover and dart laterally before striking
-		if dist > 16.0 and dist < 30.0 and randf() < 0.45:
-			mode = Mode.SPRINT
-			reposition_t = randf_range(0.7, 1.2)
+		if heavy_cd <= 0.0 and randf() < 0.65:
+			_heavy()
+			reposition_t = 0.8
 			return
+	elif element == AIR and dist < 10.0 and dodge_cd <= 0.0 and randf() < 0.55:
+		# Airbenders evade pressure effortlessly
+		_dodge({"direction": _flat_dir_to_player()})
+		reposition_t = 0.65
+		return
+	elif (ai_role == "flanker" or element == FIRE) and dist > ideal_far and dist < 32.0 and randf() < 0.50:
+		mode = Mode.SPRINT
+		reposition_t = randf_range(0.6, 1.0)
+		return
 
-	# 4. Choose when to attack (with natural tactical breathing room after every burst!)
-	if special_cd <= 0.0 and dist > 11.0 and dist < 32.0 and randf() < (0.55 if ai_role == "boss" else 0.35):
+	# 5. Choose when to attack (smart range selection + natural athletic rhythm)
+	if special_cd <= 0.0 and dist > 9.0 and dist < 32.0 and randf() < (0.62 if ai_role == "boss" else 0.42):
 		_special()
-		reposition_t = randf_range(1.1, 1.8)
+		reposition_t = randf_range(0.85, 1.45)
 		return
-	if heavy_cd <= 0.0 and dist > 8.5 and dist < 30.0 and randf() < 0.45:
+	if heavy_cd <= 0.0 and dist > 7.0 and dist < 30.0 and randf() < 0.52:
 		_heavy()
-		reposition_t = randf_range(0.9, 1.5)
+		reposition_t = randf_range(0.75, 1.25)
 		return
-	if attack_cd <= 0.0 and dist < (32.0 if ai_role == "sentinel" else 26.0):
+	if attack_cd <= 0.0 and dist < (32.0 if ai_role == "sentinel" else 27.0):
 		_attack()
-		reposition_t = randf_range(0.65, 1.45) if ai_role != "boss" else randf_range(0.45, 0.95)
+		reposition_t = randf_range(0.45, 1.05) if ai_role != "boss" else randf_range(0.35, 0.75)
 		return
 
-	# 5. Tactical movement when weapons are on cooldown
+	# 6. Tactical movement when weapons are on cooldown
 	if ai_role == "sentinel":
 		var off_post := global_position.distance_to(post_pos)
-		if dist < 11.0:
+		if dist < ideal_near:
 			mode = Mode.RETREAT
 		elif off_post > 9.0 and dist > 20.0:
 			mode = Mode.STRAFE
@@ -542,12 +649,28 @@ func _think(dist: float, d: Dictionary) -> void:
 			mode = Mode.STRAFE if dist < 26.0 else Mode.CHASE
 	elif dist > SPRINT_DIST:
 		mode = Mode.SPRINT
-	elif dist > FAR:
+	elif dist > ideal_far:
 		mode = Mode.CHASE
-	elif dist < NEAR:
+	elif dist < ideal_near:
 		mode = Mode.RETREAT
 	else:
 		mode = Mode.STRAFE
+
+
+func _ally_separation() -> Vector3:
+	# Keeps teammates spread out so they flank from multiple angles instead of clumping!
+	var push := Vector3.ZERO
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f == self or not is_instance_valid(f) or f.get("dead") or not (f is Node3D):
+			continue
+		if int(f.get_meta("team", -1)) != team:
+			continue
+		var diff: Vector3 = global_position - (f as Node3D).global_position
+		diff.y = 0.0
+		var d := diff.length()
+		if d > 0.05 and d < 5.5:
+			push += diff.normalized() * ((5.5 - d) / 5.5)
+	return push
 
 
 func _locomote(delta: float, dist: float, dir: Vector3, d: Dictionary) -> void:
@@ -555,40 +678,45 @@ func _locomote(delta: float, dist: float, dir: Vector3, d: Dictionary) -> void:
 		dash_t -= delta
 		velocity.x = dash_vec.x
 		velocity.z = dash_vec.z
+		dash_vec = dash_vec.lerp(Vector3.ZERO, 1.0 - exp(-4.5 * delta))
 		return
 
 	var side := dir.cross(Vector3.UP) * strafe_dir
-	var spd: float = d["move_speed"]
-	var accel := spd * 8.0 if is_on_floor() else 22.0
+	var spd: float = float(d["move_speed"]) * (1.12 if element == AIR else 1.0)
+	var accel := spd * 7.5 if is_on_floor() else 20.0
 	var wish := Vector3.ZERO
 	if guarding or stun > 0.0:
 		wish = Vector3.ZERO
 	elif attacking:
-		wish = side * 0.4          # drift sideways while shooting
-		spd = 3.0
+		wish = side * 0.45         # drift sideways while shooting
+		spd = 3.2
 		if dist < NEAR - 2.0:
-			wish = -dir * 0.7      # back away if you rush him
+			wish = -dir * 0.75     # back away if you rush him
 	elif busy:
 		wish = Vector3.ZERO
 	else:
 		match mode:
 			Mode.CHASE:
-				wish = dir
+				wish = (dir + side * 0.25).normalized()
 			Mode.SPRINT:
-				wish = dir
-				spd *= 1.6
+				wish = (dir + side * 0.18).normalized()
+				spd *= 1.65
 			Mode.RETREAT:
-				wish = -dir
+				wish = (-dir + side * 0.35).normalized()
 				if is_on_wall():
 					wish = side   # cornered: slip sideways
 			Mode.STRAFE:
 				wish = side
+		# Blend in ally separation so squads surround & flank cleanly!
+		var sep := _ally_separation()
+		if sep.length() > 0.05:
+			wish = (wish + sep * 0.85).normalized()
 	velocity.x = move_toward(velocity.x, wish.x * spd, accel * delta)
 	velocity.z = move_toward(velocity.z, wish.z * spd, accel * delta)
 
 	# Stuck behind something: jump over it and switch sides
 	if wish.length() > 0.1 and is_on_wall() and is_on_floor() and jump_cd <= 0.0:
-		velocity.y = 8.0
+		velocity.y = 8.5
 		jump_cd = 0.9
 		strafe_dir = -strafe_dir
 
@@ -648,9 +776,9 @@ func _find_threat():
 			continue
 		var to_me: Vector3 = me - p.global_position
 		var dist := to_me.length()
-		if dist > 14.0 or dist < 1.5:
+		if dist > 20.0 or dist < 1.2:
 			continue
-		if p.direction.dot(to_me.normalized()) < 0.8:
+		if p.direction.dot(to_me.normalized()) < 0.76:
 			continue
 		if dist < best_d:
 			best_d = dist
@@ -1070,6 +1198,8 @@ func take_damage(amount: float, from_dir := Vector3.ZERO) -> void:
 		amount *= 0.2
 		from_dir *= 0.3
 	health = maxf(0.0, health - amount)
+	recent_hits += 1
+	recent_hits_t = 2.4
 	_update_hp_bar()
 	print("FIGHTER hit ", snappedf(amount, 0.1), " | hp ", snappedf(health, 0.1), " / ", max_health)
 	_popup(amount, he)

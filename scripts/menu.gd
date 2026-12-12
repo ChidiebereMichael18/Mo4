@@ -16,6 +16,7 @@ var story_char_buttons: Array = []
 var diff_buttons: Array = []
 var quality_buttons: Array = []
 var touch_buttons: Array = []
+var time_buttons: Array = []
 var _hub_char_btn: Button = null
 var _hub_arena_btn: Button = null
 var _bg_dim: ColorRect = null
@@ -140,11 +141,11 @@ func _build_splash() -> void:
 	vb.add_theme_constant_override("separation", 10)
 	center.add_child(vb)
 
-	var title := UiKit.label("SPIRITFALL", 76, Color(1.0, 0.96, 0.86))
+	var title := UiKit.label("MASTER OF FOUR", 72, Color(1.0, 0.96, 0.86))
 	title.add_theme_constant_override("outline_size", 10)
 	vb.add_child(title)
-	vb.add_child(UiKit.divider(320.0, Color(0.98, 0.80, 0.36, 0.88)))
-	vb.add_child(UiKit.label("CHRONICLES OF THE FOUR WINDS", 19, Color(0.96, 0.84, 0.56)))
+	vb.add_child(UiKit.divider(340.0, Color(0.98, 0.80, 0.36, 0.88)))
+	vb.add_child(UiKit.label("Mo4  •  CHRONICLES OF THE FOUR ELEMENTS", 19, Color(0.96, 0.84, 0.56)))
 
 	# Bottom loading bar & tap-to-enter prompt
 	var bot := CenterContainer.new()
@@ -227,10 +228,10 @@ func _build_hub() -> void:
 
 	var brand_vb := VBoxContainer.new()
 	brand_vb.add_theme_constant_override("separation", 0)
-	var brand := UiKit.label("SPIRITFALL", 30, Color(0.99, 0.85, 0.40))
+	var brand := UiKit.label("MASTER OF FOUR (Mo4)", 28, Color(0.99, 0.85, 0.40))
 	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	brand_vb.add_child(brand)
-	var sub_brand := UiKit.label("CHRONICLES OF THE FOUR WINDS", 11, Color(0.84, 0.88, 0.96))
+	var sub_brand := UiKit.label("CHRONICLES OF THE FOUR ELEMENTS", 11, Color(0.84, 0.88, 0.96))
 	sub_brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	brand_vb.add_child(sub_brand)
 	header.add_child(brand_vb)
@@ -518,11 +519,17 @@ func _build_story() -> void:
 		story_char_buttons.append(cb)
 
 	box.add_child(UiKit.divider(460.0, Color(0.95, 0.78, 0.36, 0.28)))
-	box.add_child(UiKit.button("Chapter 1  ·  Southern Air Temple  —  Master Tenzin", _start_story.bind(0), Color(0.62, 0.44, 0.16), Vector2(540, 48), 16))
-	box.add_child(UiKit.button("Chapter 2  ·  Northern Water Tribe  —  Chief Unalaq", _start_story.bind(1), Color(0.12, 0.42, 0.72), Vector2(540, 48), 16))
-	box.add_child(UiKit.button("Chapter 3  ·  Ba Sing Se  —  General Fong", _start_story.bind(2), Color(0.20, 0.44, 0.24), Vector2(540, 48), 16))
-	box.add_child(UiKit.button("Chapter 4  ·  Fire Nation Capital  —  Fire Lord Ozai", _start_story.bind(3), Color(0.66, 0.18, 0.12), Vector2(540, 48), 16))
-	box.add_child(UiKit.button("Chapter 5  ·  Republic City  —  Commander Tarlokk", _start_story.bind(4), Color(0.20, 0.30, 0.56), Vector2(540, 48), 16))
+	var ch_specs := [
+		["Chapter 1  ·  Southern Air Temple  —  Master Tenzin", Color(0.62, 0.44, 0.16)],
+		["Chapter 2  ·  Northern Water Tribe  —  Chief Unalaq", Color(0.12, 0.42, 0.72)],
+		["Chapter 3  ·  Ba Sing Se  —  General Fong", Color(0.20, 0.44, 0.24)],
+		["Chapter 4  ·  Fire Nation Capital  —  Fire Lord Ozai", Color(0.66, 0.18, 0.12)],
+		["Chapter 5  ·  Republic City  —  Commander Tarlokk", Color(0.20, 0.30, 0.56)],
+	]
+	for ci in ch_specs.size():
+		var ctitle: String = str(ch_specs[ci][0]) + ("   ✓ CLEARED" if GameState.is_chapter_cleared(ci) else "")
+		var ccol: Color = ch_specs[ci][1]
+		box.add_child(UiKit.button(ctitle, _start_story.bind(ci), ccol, Vector2(560, 48), 16))
 	box.add_child(UiKit.button("Back to Hub", func(): _show("title"), Color(0.20, 0.22, 0.28), Vector2(240, 44), 17))
 
 	screens["story"] = center
@@ -623,6 +630,17 @@ func _build_settings() -> void:
 		touch_buttons.append(tb)
 	_refresh_touch()
 
+	box.add_child(UiKit.label("Time of Day", 17, Color(0.95, 0.84, 0.56)))
+	var drow := HBoxContainer.new()
+	drow.add_theme_constant_override("separation", 12)
+	drow.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(drow)
+	for i in 3:
+		var db := UiKit.button(["Auto", "Day", "Night"][i], _pick_time.bind(i), Color(0.16, 0.20, 0.30), Vector2(115, 44), 17)
+		drow.add_child(db)
+		time_buttons.append(db)
+	_refresh_time()
+
 	box.add_child(UiKit.button("Save & Back", _settings_back, Color(0.20, 0.28, 0.42), Vector2(260, 50), 19))
 	screens["settings"] = center
 
@@ -646,6 +664,16 @@ func _pick_touch(i: int) -> void:
 func _refresh_touch() -> void:
 	for i in touch_buttons.size():
 		UiKit.set_selected(touch_buttons[i], i == GameState.touch_mode)
+
+
+func _pick_time(i: int) -> void:
+	GameState.time_of_day = i
+	_refresh_time()
+
+
+func _refresh_time() -> void:
+	for i in time_buttons.size():
+		UiKit.set_selected(time_buttons[i], i == GameState.time_of_day)
 
 
 func _settings_back() -> void:

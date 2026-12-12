@@ -24,9 +24,9 @@ const CHAPTERS := [
 		"guards": [
 			{"name": "Gate Wind Acolyte", "element": 0, "hp": 115.0, "diff": 0, "model": 4, "role": "vanguard", "pos": Vector3(-7.0, 0.2, -10.0), "aggro": 28.0},
 			{"name": "Courtyard Flanker", "element": 0, "hp": 110.0, "diff": 1, "model": 4, "role": "flanker", "pos": Vector3(11.0, 0.2, -16.0), "aggro": 28.0},
-			{"name": "West Corner Sentinel", "element": 0, "hp": 120.0, "diff": 1, "model": 4, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -38.0), "aggro": 30.0},
-			{"name": "East Corner Sentinel", "element": 0, "hp": 120.0, "diff": 1, "model": 4, "role": "sentinel", "pos": Vector3(20.0, 0.2, -40.0), "aggro": 30.0},
-			{"name": "Sanctum Air Master", "element": 0, "hp": 135.0, "diff": 1, "model": 4, "role": "flanker", "pos": Vector3(0.0, 0.2, -62.0), "aggro": 32.0},
+			{"name": "West Corner Sentinel", "element": 0, "hp": 120.0, "diff": 1, "model": 4, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -58.0), "aggro": 30.0},
+			{"name": "East Corner Sentinel", "element": 0, "hp": 120.0, "diff": 1, "model": 4, "role": "sentinel", "pos": Vector3(20.0, 0.2, -60.0), "aggro": 30.0},
+			{"name": "Sanctum Air Master", "element": 0, "hp": 135.0, "diff": 1, "model": 4, "role": "flanker", "pos": Vector3(0.0, 0.2, -82.0), "aggro": 32.0},
 		],
 		"boss": {"name": "Master Tenzin", "element": 0, "hp": 260.0, "diff": 1, "scale": 1.10, "model": 4, "role": "boss"},
 	},
@@ -44,9 +44,9 @@ const CHAPTERS := [
 		"guards": [
 			{"name": "Ice Gate Guard", "element": 1, "hp": 125.0, "diff": 1, "model": 0, "role": "vanguard", "pos": Vector3(-8.0, 0.2, -10.0), "aggro": 28.0},
 			{"name": "Glacier Skirmisher", "element": 1, "hp": 120.0, "diff": 1, "model": 0, "role": "flanker", "pos": Vector3(12.0, 0.2, -16.0), "aggro": 28.0},
-			{"name": "West Ice Sentinel", "element": 1, "hp": 130.0, "diff": 1, "model": 0, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -38.0), "aggro": 30.0},
-			{"name": "East Ice Sentinel", "element": 1, "hp": 130.0, "diff": 1, "model": 0, "role": "sentinel", "pos": Vector3(20.0, 0.2, -40.0), "aggro": 30.0},
-			{"name": "Oasis Tide Captain", "element": 1, "hp": 145.0, "diff": 1, "model": 0, "role": "vanguard", "pos": Vector3(0.0, 0.2, -62.0), "aggro": 32.0},
+			{"name": "West Ice Sentinel", "element": 1, "hp": 130.0, "diff": 1, "model": 0, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -58.0), "aggro": 30.0},
+			{"name": "East Ice Sentinel", "element": 1, "hp": 130.0, "diff": 1, "model": 0, "role": "sentinel", "pos": Vector3(20.0, 0.2, -60.0), "aggro": 30.0},
+			{"name": "Oasis Tide Captain", "element": 1, "hp": 145.0, "diff": 1, "model": 0, "role": "vanguard", "pos": Vector3(0.0, 0.2, -82.0), "aggro": 32.0},
 		],
 		"boss": {"name": "Chief Unalaq", "element": 1, "hp": 310.0, "diff": 1, "scale": 1.14, "model": 0, "role": "boss"},
 	},
@@ -62,13 +62,13 @@ const CHAPTERS := [
 		"wall_color": Color(0.35, 0.33, 0.28),
 		"lantern_color": Color(0.95, 0.44, 0.14),
 		"guards": [
-			{"name": "Outer Wall Soldier", "element": 2, "hp": 135.0, "diff": 1, "model": 2, "role": "vanguard", "pos": Vector3(-8.0, 0.2, -10.0), "aggro": 28.0},
-			{"name": "Dai Li Flanker", "element": 2, "hp": 125.0, "diff": 1, "model": 2, "role": "flanker", "pos": Vector3(12.0, 0.2, -18.0), "aggro": 28.0},
-			{"name": "West Corner Sentinel", "element": 2, "hp": 140.0, "diff": 1, "model": 2, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -38.0), "aggro": 30.0},
-			{"name": "East Corner Sentinel", "element": 2, "hp": 140.0, "diff": 1, "model": 2, "role": "sentinel", "pos": Vector3(20.0, 0.2, -40.0), "aggro": 30.0},
-			{"name": "Royal Earth Captain", "element": 2, "hp": 155.0, "diff": 1, "model": 2, "role": "vanguard", "pos": Vector3(0.0, 0.2, -62.0), "aggro": 32.0},
+			{"name": "Outer Wall Soldier", "element": 2, "hp": 135.0, "diff": 1, "variant": 0, "role": "vanguard", "pos": Vector3(-8.0, 0.2, -10.0), "aggro": 28.0},
+			{"name": "Dai Li Flanker", "element": 2, "hp": 125.0, "diff": 1, "variant": 1, "role": "flanker", "pos": Vector3(12.0, 0.2, -18.0), "aggro": 28.0},
+			{"name": "West Corner Sentinel", "element": 2, "hp": 140.0, "diff": 1, "variant": 0, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -58.0), "aggro": 30.0},
+			{"name": "East Corner Sentinel", "element": 2, "hp": 140.0, "diff": 1, "variant": 1, "role": "sentinel", "pos": Vector3(20.0, 0.2, -60.0), "aggro": 30.0},
+			{"name": "Royal Earth Captain", "element": 2, "hp": 155.0, "diff": 1, "variant": 0, "role": "vanguard", "pos": Vector3(0.0, 0.2, -82.0), "aggro": 32.0},
 		],
-		"boss": {"name": "General Fong", "element": 2, "hp": 350.0, "diff": 1, "scale": 1.15, "model": 2, "role": "boss"},
+		"boss": {"name": "General Fong", "element": 2, "hp": 350.0, "diff": 1, "scale": 1.15, "variant": 0, "role": "boss"},
 	},
 	{
 		"id": "fire_nation",
@@ -82,13 +82,13 @@ const CHAPTERS := [
 		"wall_color": Color(0.26, 0.14, 0.14),
 		"lantern_color": Color(0.98, 0.18, 0.10),
 		"guards": [
-			{"name": "Imperial Gate Guard", "element": 3, "hp": 145.0, "diff": 1, "model": 1, "role": "vanguard", "pos": Vector3(-8.0, 0.2, -10.0), "aggro": 28.0},
-			{"name": "Royal Flame Flanker", "element": 3, "hp": 135.0, "diff": 1, "model": 3, "role": "flanker", "pos": Vector3(12.0, 0.2, -18.0), "aggro": 28.0},
-			{"name": "West Tower Sentinel", "element": 3, "hp": 145.0, "diff": 1, "model": 1, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -38.0), "aggro": 30.0},
-			{"name": "East Tower Sentinel", "element": 3, "hp": 145.0, "diff": 1, "model": 3, "role": "sentinel", "pos": Vector3(20.0, 0.2, -40.0), "aggro": 30.0},
-			{"name": "Obsidian Flame Captain", "element": 3, "hp": 165.0, "diff": 2, "model": 3, "role": "flanker", "pos": Vector3(0.0, 0.2, -62.0), "aggro": 32.0},
+			{"name": "Imperial Gate Guard", "element": 3, "hp": 145.0, "diff": 1, "variant": 0, "role": "vanguard", "pos": Vector3(-8.0, 0.2, -10.0), "aggro": 28.0},
+			{"name": "Royal Flame Flanker", "element": 3, "hp": 135.0, "diff": 1, "variant": 1, "role": "flanker", "pos": Vector3(12.0, 0.2, -18.0), "aggro": 28.0},
+			{"name": "West Tower Sentinel", "element": 3, "hp": 145.0, "diff": 1, "variant": 0, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -58.0), "aggro": 30.0},
+			{"name": "East Tower Sentinel", "element": 3, "hp": 145.0, "diff": 1, "variant": 1, "role": "sentinel", "pos": Vector3(20.0, 0.2, -60.0), "aggro": 30.0},
+			{"name": "Obsidian Flame Captain", "element": 3, "hp": 165.0, "diff": 2, "variant": 1, "role": "flanker", "pos": Vector3(0.0, 0.2, -82.0), "aggro": 32.0},
 		],
-		"boss": {"name": "Fire Lord Ozai", "element": 3, "hp": 410.0, "diff": 2, "scale": 1.18, "model": 3, "role": "boss"},
+		"boss": {"name": "Fire Lord Ozai", "element": 3, "hp": 410.0, "diff": 2, "scale": 1.18, "variant": 1, "role": "boss"},
 	},
 	{
 		"id": "republic_city",
@@ -104,9 +104,9 @@ const CHAPTERS := [
 		"guards": [
 			{"name": "Harbor Gate Guard", "element": 1, "hp": 145.0, "diff": 1, "model": 0, "role": "vanguard", "pos": Vector3(-8.0, 0.2, -10.0), "aggro": 28.0},
 			{"name": "Task Force Flanker", "element": 1, "hp": 140.0, "diff": 2, "model": 0, "role": "flanker", "pos": Vector3(12.0, 0.2, -18.0), "aggro": 28.0},
-			{"name": "West Dock Sentinel", "element": 1, "hp": 150.0, "diff": 1, "model": 0, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -38.0), "aggro": 30.0},
-			{"name": "East Dock Sentinel", "element": 1, "hp": 150.0, "diff": 2, "model": 0, "role": "sentinel", "pos": Vector3(20.0, 0.2, -40.0), "aggro": 30.0},
-			{"name": "Plaza Task Captain", "element": 1, "hp": 170.0, "diff": 2, "model": 0, "role": "vanguard", "pos": Vector3(0.0, 0.2, -62.0), "aggro": 32.0},
+			{"name": "West Dock Sentinel", "element": 1, "hp": 150.0, "diff": 1, "model": 0, "role": "sentinel", "pos": Vector3(-20.0, 0.2, -58.0), "aggro": 30.0},
+			{"name": "East Dock Sentinel", "element": 1, "hp": 150.0, "diff": 2, "model": 0, "role": "sentinel", "pos": Vector3(20.0, 0.2, -60.0), "aggro": 30.0},
+			{"name": "Plaza Task Captain", "element": 1, "hp": 170.0, "diff": 2, "model": 0, "role": "vanguard", "pos": Vector3(0.0, 0.2, -82.0), "aggro": 32.0},
 		],
 		"boss": {"name": "Commander Tarlokk", "element": 1, "hp": 430.0, "diff": 2, "scale": 1.15, "model": 0, "role": "boss"},
 	},
@@ -117,6 +117,7 @@ var phase := 0            # 0 = intro, 1 = guards wave, 2 = boss wave, 3 = finis
 var player: Node3D = null
 var active_enemies: Array = []
 var boss_node: Node3D = null
+var boss_enraged := false
 var total_wave := 0
 var _check_t := 0.0
 var _paused_for_story := false
@@ -132,6 +133,7 @@ var story_body: Label
 var story_btn: Button
 var story_cb: Callable
 var pause_panel: Control
+var touch: Control = null
 
 
 func _ready() -> void:
@@ -162,6 +164,10 @@ func _toggle_pause() -> void:
 
 
 func _process(delta: float) -> void:
+	if touch != null and is_instance_valid(touch):
+		var t_on := GameState.touch_enabled() and not _paused_for_story and phase < 3 and not get_tree().paused
+		touch.visible = t_on
+		touch.call("set_enabled", t_on)
 	if _paused_for_story or phase == 0 or phase == 3:
 		return
 	if player != null and is_instance_valid(player) and player.get("dead"):
@@ -171,7 +177,10 @@ func _process(delta: float) -> void:
 
 	if boss_node != null and is_instance_valid(boss_node) and boss_bar_box.visible:
 		var hp: float = float(boss_node.get("health"))
+		var max_hp: float = maxf(float(boss_node.get("max_health")), 1.0)
 		boss_bar.value = maxf(hp, 0.0)
+		if not boss_enraged and hp > 0.0 and hp <= max_hp * 0.5:
+			_trigger_boss_enrage()
 
 	_check_t += delta
 	if _check_t < 0.25:
@@ -197,9 +206,30 @@ func _process(delta: float) -> void:
 		if alive == 0:
 			phase = 3
 			boss_bar_box.visible = false
+			GameState.mark_chapter_cleared(chapter_idx)
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").call("sfx", "round_gong", Vector3.INF, -1.0, 0.02)
 			_show_end_delayed("CHAPTER COMPLETE!", str(ch["victory"]), true, 1.8)
+
+
+func _trigger_boss_enrage() -> void:
+	boss_enraged = true
+	if boss_node == null or not is_instance_valid(boss_node):
+		return
+	var ch: Dictionary = CHAPTERS[chapter_idx]
+	var bname := str(ch["boss"]["name"]).to_upper()
+	var el_id := int(ch["boss"].get("element", 3))
+	boss_node.set("difficulty", 2)
+	boss_node.set("special_cd", 0.0)
+	boss_node.set("heavy_cd", 0.0)
+	boss_name_label.text = "%s  —  PHASE 2 ENRAGED!" % bname
+	var col: Color = Fx.COLORS[el_id] if el_id >= 0 and el_id < Fx.COLORS.size() else Color(1.0, 0.5, 0.2)
+	Fx.ring(self, boss_node.global_position + Vector3(0.0, 0.2, 0.0), Color(col, 0.92), 6.5, 0.45)
+	Fx.burst(self, boss_node.global_position + Vector3(0.0, 1.2, 0.0), el_id, true, 0, true)
+	if player != null and is_instance_valid(player) and player.has_method("_show_toast"):
+		player.call("_show_toast", "%s PHASE 2!" % bname, Color(1.0, 0.72, 0.28))
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").call("shot", el_id, boss_node.global_position)
 
 
 func _show_end_delayed(title: String, body: String, won: bool, delay: float) -> void:
@@ -231,13 +261,14 @@ func _start_guard_wave() -> void:
 
 func _start_boss_wave() -> void:
 	phase = 2
+	boss_enraged = false
 	active_enemies.clear()
 	var ch: Dictionary = CHAPTERS[chapter_idx]
 	var b: Dictionary = ch["boss"]
-	var boss_z := -155.0
+	var boss_z := -148.0
 	if player != null and is_instance_valid(player):
-		boss_z = clampf(player.global_position.z - 26.0, -175.0, -36.0)
-	var pos := Vector3(0.0, 0.2, boss_z)
+		boss_z = clampf(minf(player.global_position.z - 28.0, -138.0), -175.0, -134.0)
+	var pos := Vector3(0.0, StoryEnv.tier_y(boss_z) + 0.25, boss_z)
 	boss_node = _spawn_enemy(b, pos)
 	if boss_node != null:
 		active_enemies.append(boss_node)
@@ -265,23 +296,26 @@ func _spawn_player() -> void:
 
 
 func _spawn_enemy(cfg: Dictionary, pos: Vector3) -> Node3D:
-	var model_idx := int(cfg.get("model", 0)) % FIGHTER_SCENES.size()
-	var path: String = FIGHTER_SCENES[model_idx]
-	if not ResourceLoader.exists(path):
-		path = FIGHTER_SCENES[0]
+	var path: String = FIGHTER_SCENES[0]
 	var ps: PackedScene = load(path)
 	if ps == null:
 		return null
+	var el_id := int(cfg.get("element", 3))
 	var f := ps.instantiate() as Node3D
 	f.set("team", 1)
-	f.set("element", int(cfg.get("element", 3)))
+	f.set("element", el_id)
 	f.set("difficulty", int(cfg.get("diff", 1)))
 	f.set("max_health", float(cfg.get("hp", 150.0)))
 	f.set("respawn_after", 0.0)
 	f.set("ai_role", str(cfg.get("role", "vanguard")))
 	f.set("aggro_radius", float(cfg.get("aggro", 0.0)))
+	pos.y = StoryEnv.tier_y(pos.z) + 0.25
 	f.position = pos
 	add_child(f)
+	var variant := int(cfg.get("variant", -1))
+	var model_path := GameState.pick_model_for_element(el_id, variant)
+	if model_path != "" and f.has_method("apply_character_model"):
+		f.call("apply_character_model", model_path)
 	f.set_meta("team", 1)
 	f.set("health", float(cfg.get("hp", 150.0)))
 	f.set("post_pos", pos)
@@ -290,7 +324,6 @@ func _spawn_enemy(cfg: Dictionary, pos: Vector3) -> Node3D:
 		f.scale = Vector3.ONE * float(cfg["scale"])
 	if f.has_method("_update_hp_bar"):
 		f.call("_update_hp_bar")
-	var el_id := int(cfg.get("element", 3))
 	JapaneseTheme.style_fighter(f, el_id)
 	return f
 
@@ -1231,13 +1264,25 @@ func _build_ui() -> void:
 	ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(ui_layer)
 
-	# Top objective label
-	objective_label = UiKit.label(str(CHAPTERS[chapter_idx]["title"]), 22, Color(1.0, 0.92, 0.68))
+	# Top objective label (shifted clear of the top-left HP status card!)
+	objective_label = UiKit.label(str(CHAPTERS[chapter_idx]["title"]), 19, Color(1.0, 0.92, 0.68))
 	objective_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	objective_label.offset_top = 8
+	objective_label.offset_left = 300
+	objective_label.offset_right = -24
+	objective_label.offset_top = 10
 	objective_label.offset_bottom = 42
 	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_layer.add_child(objective_label)
+
+	# Mobile Touch Controls in Story Mode when Touch Mode is enabled
+	if GameState.touch_enabled():
+		var t_script = load("res://scripts/touch_controls.gd")
+		if t_script != null:
+			touch = t_script.new()
+			touch.set_anchors_preset(Control.PRESET_FULL_RECT)
+			touch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			touch.process_mode = Node.PROCESS_MODE_ALWAYS
+			ui_layer.add_child(touch)
 
 	# Boss Health Bar
 	boss_bar_box = VBoxContainer.new()

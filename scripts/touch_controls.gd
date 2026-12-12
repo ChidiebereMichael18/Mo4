@@ -1,22 +1,24 @@
 extends Control
 
-# On-screen controls for phones and tablets.
-const STICK_RADIUS := 85.0
-const DEAD_ZONE := 0.15
+# Master of Four (Mo4) mobile touch controls: floating joystick (push outer rim to Surf!),
+# drag-to-look camera, and 4 clean combat buttons (LIGHT, HEAVY, SPEC, SHIELD).
+const STICK_RADIUS := 86.0
+const DEAD_ZONE := 0.14
+const SURF_ON_THRESH := 0.90
+const SURF_OFF_THRESH := 0.76
 
 var player = null
 var enabled := false
 var was_enabled := false
-var touches := {}            # touch index -> {"kind", "start", "t", "done"}
+var touches := {}            # touch index -> {"kind", "start", "last", "t"}
 var stick_index := -1
 var stick_center := Vector2.ZERO
 var stick_vec := Vector2.ZERO
-var last_release_ms := -10000
-var last_release_pos := Vector2.ZERO
-var dodge_armed := false
+var stick_raw_len := 0.0
 var light_held := false
+var stick_surfing := false
+var surf_hold_t := 0.0
 var repeat_t := 0.0
-var hint_t := 9.0
 
 
 func _screen_size() -> Vector2:
@@ -38,37 +40,53 @@ func _exit_tree() -> void:
 
 func _release_all() -> void:
 	for i in touches.keys():
-		if touches[i]["kind"] == "guard":
+		var k: String = str(touches[i]["kind"])
+		if k == "guard":
 			_call("_guard_end")
+		elif k == "surf":
+			_call("_stop_glide")
+	if stick_surfing:
+		_call("_stop_glide")
 	touches.clear()
 	stick_index = -1
 	stick_vec = Vector2.ZERO
+	stick_raw_len = 0.0
 	light_held = false
+	stick_surfing = false
+	surf_hold_t = 0.0
 	_apply_move()
 
 
-# ---------- Layout ----------
 func _buttons() -> Dictionary:
 	var s := _screen_size()
-	var a := Vector2(s.x - 150.0, s.y - 150.0)
-	return {
-		"light": {"pos": a, "r": 66.0, "label": "HIT", "color": Color(0.85, 0.3, 0.12), "size": 26},
-		"heavy": {"pos": a + Vector2(-128, 26), "r": 52.0, "label": "BIG", "color": Color(0.7, 0.2, 0.2), "size": 20},
-		"special": {"pos": a + Vector2(-100, -108), "r": 52.0, "label": "SPECIAL", "color": Color(0.35, 0.3, 0.85), "size": 16},
-		"guard": {"pos": a + Vector2(34, -134), "r": 52.0, "label": "SHIELD", "color": Color(0.15, 0.55, 0.65), "size": 16},
-		"pause": {"pos": Vector2(s.x - 48.0, 48.0), "r": 28.0, "label": "II", "color": Color(0.2, 0.2, 0.25), "size": 22},
+	var a := Vector2(s.x - 118.0, s.y - 118.0)
+	# Just 4 clean combat buttons in a comfortable thumb arc (+ tiny Pause & Element pills at top)
+	var out := {
+		"light":   {"pos": a,                        "r": 58.0, "label": "LIGHT",  "color": Color(0.80, 0.30, 0.12), "size": 17},
+		"heavy":   {"pos": a + Vector2(-124, 16),    "r": 46.0, "label": "HEAVY",  "color": Color(0.64, 0.18, 0.18), "size": 14},
+		"special": {"pos": a + Vector2(-94, -98),    "r": 46.0, "label": "SPEC",   "color": Color(0.28, 0.36, 0.80), "size": 14},
+		"guard":   {"pos": a + Vector2(22, -124),    "r": 44.0, "label": "SHIELD", "color": Color(0.14, 0.50, 0.64), "size": 13},
+		"pause":   {"pos": Vector2(s.x - 44.0, 44.0),"r": 24.0, "label": "II",     "color": Color(0.16, 0.18, 0.24), "size": 16},
 	}
+	# 4 quick-tap Element Switcher pills along top-right
+	var el_names := ["AIR", "WTR", "ERT", "FIR"]
+	var el_cols := [Color(0.34, 0.62, 0.86), Color(0.10, 0.48, 0.88), Color(0.56, 0.42, 0.20), Color(0.84, 0.26, 0.12)]
+	for ei in 4:
+		out["el_%d" % ei] = {
+			"pos": Vector2(s.x - 292.0 + float(ei) * 58.0, 44.0),
+			"r": 23.0, "label": el_names[ei], "color": el_cols[ei], "size": 11
+		}
+	return out
 
 
 func _button_at(p: Vector2) -> String:
 	var b := _buttons()
 	for k in b.keys():
 		if p.distance_to(b[k]["pos"]) <= float(b[k]["r"]) * 1.15:
-			return k
+			return str(k)
 	return ""
 
 
-# ---------- Input ----------
 func _input(event: InputEvent) -> void:
 	if not enabled:
 		return
@@ -82,54 +100,62 @@ func _input(event: InputEvent) -> void:
 		_drag(event.index, event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouse:
-		get_viewport().set_input_as_handled()      # touches also arrive as mouse clicks: ignore those
+		get_viewport().set_input_as_handled()
 
 
 func _down(i: int, p: Vector2) -> void:
 	var s := _screen_size()
 	var b := _button_at(p)
 	if b != "":
-		touches[i] = {"kind": b, "start": p, "t": Time.get_ticks_msec(), "done": false}
+		touches[i] = {"kind": b, "start": p, "last": p, "t": Time.get_ticks_msec()}
 		_press(b)
 		return
-	if p.x < s.x * 0.5 and stick_index == -1:
+	if p.x < s.x * 0.45 and stick_index == -1:
 		stick_index = i
-		stick_center = Vector2(clampf(p.x, STICK_RADIUS + 10.0, s.x * 0.5), clampf(p.y, STICK_RADIUS + 10.0, s.y - STICK_RADIUS - 10.0))
+		stick_center = Vector2(clampf(p.x, STICK_RADIUS + 14.0, s.x * 0.45), clampf(p.y, STICK_RADIUS + 14.0, s.y - STICK_RADIUS - 14.0))
 		stick_vec = Vector2.ZERO
-		dodge_armed = Time.get_ticks_msec() - last_release_ms < 320 and p.distance_to(last_release_pos) < 160.0
-		touches[i] = {"kind": "stick", "start": p, "t": Time.get_ticks_msec(), "done": false}
+		touches[i] = {"kind": "stick", "start": p, "last": p, "t": Time.get_ticks_msec()}
 		return
-	touches[i] = {"kind": "swipe", "start": p, "t": Time.get_ticks_msec(), "done": false}
+	touches[i] = {"kind": "look", "start": p, "last": p, "t": Time.get_ticks_msec()}
 
 
 func _drag(i: int, p: Vector2) -> void:
 	if not touches.has(i):
 		return
 	var t: Dictionary = touches[i]
+	var prev: Vector2 = t["last"]
+	t["last"] = p
 	if t["kind"] == "stick":
-		stick_vec = (p - stick_center) / STICK_RADIUS
-		if stick_vec.length() > 1.0:
-			stick_vec = stick_vec.normalized()
+		var raw := (p - stick_center) / STICK_RADIUS
+		stick_raw_len = raw.length()
+		stick_vec = raw.normalized() if stick_raw_len > 1.0 else raw
 		_apply_move()
-		if dodge_armed and stick_vec.length() > 0.45:
-			dodge_armed = false
-			_call("_dodge")
-	elif t["kind"] == "swipe" and not t["done"]:
-		var start: Vector2 = t["start"]
-		if start.y - p.y > 70.0 and Time.get_ticks_msec() - int(t["t"]) < 700:
-			t["done"] = true
-			_jump()
+	elif t["kind"] == "look" and is_instance_valid(player):
+		var delta_p := p - prev
+		var yaw: float = float(player.get("cam_yaw")) - delta_p.x * 0.0055
+		var pitch: float = clampf(float(player.get("cam_pitch")) - delta_p.y * 0.22, -48.0, 22.0)
+		player.set("cam_yaw", yaw)
+		player.set("cam_pitch", pitch)
+		var piv = player.get("pivot")
+		var spr = player.get("spring")
+		if piv != null:
+			piv.rotation = Vector3(0.0, yaw, 0.0)
+		if spr != null:
+			spr.rotation = Vector3(deg_to_rad(pitch), 0.0, 0.0)
 
 
 func _up(i: int) -> void:
 	if not touches.has(i):
 		return
-	var kind: String = touches[i]["kind"]
+	var kind: String = str(touches[i]["kind"])
 	if kind == "stick":
-		last_release_ms = Time.get_ticks_msec()
-		last_release_pos = touches[i]["start"]
 		stick_index = -1
 		stick_vec = Vector2.ZERO
+		stick_raw_len = 0.0
+		surf_hold_t = 0.0
+		if stick_surfing:
+			stick_surfing = false
+			_call("_stop_glide")
 		_apply_move()
 	elif kind == "guard":
 		_call("_guard_end")
@@ -139,6 +165,11 @@ func _up(i: int) -> void:
 
 
 func _press(b: String) -> void:
+	if b.begins_with("el_"):
+		var ei := int(b.trim_prefix("el_"))
+		if is_instance_valid(player) and player.has_method("_set_element"):
+			player.call("_set_element", ei)
+		return
 	match b:
 		"light":
 			light_held = true
@@ -182,7 +213,6 @@ func _set_action(act: String, strength: float) -> void:
 		Input.action_release(act)
 
 
-# ---------- Every frame ----------
 func _process(delta: float) -> void:
 	if not enabled:
 		return
@@ -190,15 +220,22 @@ func _process(delta: float) -> void:
 		player = get_tree().get_first_node_in_group("player")
 		if player != null:
 			player.set("touch_mode", true)
-			var lab = player.get("element_label")
-			if lab != null:
-				lab.visible = false
 	if light_held:
 		repeat_t -= delta
 		if repeat_t <= 0.0:
-			repeat_t = 0.12
+			repeat_t = 0.14
 			_call("_attack")
-	hint_t = maxf(0.0, hint_t - delta)
+	# Pushing the movement joystick all the way to the outer rim automatically triggers elemental Surf!
+	if stick_index != -1 and stick_raw_len >= SURF_ON_THRESH:
+		surf_hold_t += delta
+		if not stick_surfing and surf_hold_t >= 0.16:
+			stick_surfing = true
+			_call("_start_glide")
+	else:
+		surf_hold_t = 0.0
+		if stick_surfing and (stick_index == -1 or stick_raw_len < SURF_OFF_THRESH):
+			stick_surfing = false
+			_call("_stop_glide")
 	queue_redraw()
 
 
@@ -214,6 +251,8 @@ func _cooldown(k: String) -> float:
 			return clampf(float(player.get("special_cd")) / 8.0, 0.0, 1.0)
 		"guard":
 			return clampf(float(player.get("wall_cd")) / maxf(float(player.get("wall_cooldown")), 0.01), 0.0, 1.0)
+		"dodge":
+			return clampf(float(player.get("dodge_cd")) / maxf(float(player.get("dodge_cooldown")), 0.01), 0.0, 1.0)
 	return 0.0
 
 
@@ -224,12 +263,11 @@ func _is_down(k: String) -> bool:
 	return false
 
 
-# ---------- Drawing ----------
-func _text(t: String, center: Vector2, size: int, col := Color(1, 1, 1, 0.95)) -> void:
+func _text(t: String, center: Vector2, size: int, col := Color(1, 1, 1, 0.96)) -> void:
 	var f: Font = ThemeDB.fallback_font
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var pos := Vector2(center.x - w * 0.5, center.y + size * 0.35)
-	draw_string(f, pos + Vector2(1.5, 1.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, col.a * 0.8))
+	draw_string(f, pos + Vector2(1.5, 1.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, col.a * 0.85))
 	draw_string(f, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
@@ -238,25 +276,30 @@ func _draw() -> void:
 		return
 	var s := _screen_size()
 	var active := stick_index != -1
-	var center := stick_center if active else Vector2(170.0, s.y - 170.0)
-	draw_circle(center, STICK_RADIUS, Color(1, 1, 1, 0.14 if active else 0.07))
-	draw_arc(center, STICK_RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.45 if active else 0.2), 3.0)
-	draw_circle(center + stick_vec * STICK_RADIUS, 34.0, Color(1, 1, 1, 0.5 if active else 0.2))
+	var center := stick_center if active else Vector2(148.0, s.y - 148.0)
+	draw_circle(center, STICK_RADIUS, Color(0.06, 0.08, 0.13, 0.58 if active else 0.34))
+	var rim_col := Color(0.32, 0.88, 1.0, 0.96) if stick_surfing else Color(0.95, 0.78, 0.36, 0.75 if active else 0.36)
+	draw_arc(center, STICK_RADIUS, 0.0, TAU, 48, rim_col, 4.5 if stick_surfing else 3.0)
+	var knob_col := Color(0.45, 0.94, 1.0, 0.92) if stick_surfing else Color(0.95, 0.82, 0.42, 0.78 if active else 0.36)
+	draw_circle(center + stick_vec * STICK_RADIUS, 32.0, knob_col)
+	if stick_surfing:
+		_text("SURF", center + Vector2(0.0, -STICK_RADIUS - 16.0), 13, Color(0.45, 0.94, 1.0, 0.96))
 
+	var cur_el := int(player.get("element")) if is_instance_valid(player) else -1
 	var b := _buttons()
 	for k in b.keys():
-		var d: Dictionary = b[k]
+		var key_s: String = str(k)
+		var d: Dictionary = b[key_s]
 		var col: Color = d["color"]
 		var pos: Vector2 = d["pos"]
-		var r: float = d["r"]
-		draw_circle(pos, r, Color(col.r, col.g, col.b, 0.8 if _is_down(k) else 0.5))
-		draw_arc(pos, r, 0.0, TAU, 40, Color(1, 1, 1, 0.6), 3.0)
-		var cd := _cooldown(k)
+		var r: float = float(d["r"])
+		var is_el_active := (key_s == "el_%d" % cur_el)
+		draw_circle(pos, r, Color(0.06, 0.08, 0.13, 0.82))
+		draw_circle(pos, r - 3.0, Color(col.r, col.g, col.b, 0.88 if (_is_down(key_s) or is_el_active) else 0.46))
+		var rim := Color(1.0, 0.86, 0.36, 0.98) if (_is_down(key_s) or is_el_active) else Color(0.95, 0.78, 0.36, 0.55)
+		draw_arc(pos, r, 0.0, TAU, 40, rim, 3.0 if is_el_active else 2.2)
+		var cd := _cooldown(key_s)
 		if cd > 0.0:
-			draw_circle(pos, r, Color(0, 0, 0, 0.45))
-			draw_arc(pos, r - 4.0, -PI * 0.5, -PI * 0.5 + TAU * cd, 40, Color(1, 1, 1, 0.9), 6.0)
-		_text(d["label"], pos, int(d["size"]))
-
-	if hint_t > 0.0:
-		var a := minf(hint_t, 1.0)
-		_text("Swipe up = jump (again: flip, again: lift)     Double-tap the stick, then push = dodge", Vector2(s.x * 0.5, 96.0), 18, Color(1, 1, 1, a))
+			draw_circle(pos, r, Color(0, 0, 0, 0.52))
+			draw_arc(pos, r - 4.0, -PI * 0.5, -PI * 0.5 + TAU * cd, 40, Color(1.0, 0.90, 0.45, 0.95), 5.0)
+		_text(str(d["label"]), pos, int(d["size"]))

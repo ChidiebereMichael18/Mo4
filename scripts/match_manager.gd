@@ -281,6 +281,10 @@ func _configure(f: Node, team: int, element: int) -> void:
 	f.add_to_group("team_" + str(team))
 	if team != 0:
 		f.add_to_group("enemies")
+	if f.has_method("apply_character_model"):
+		var model_path := GameState.pick_model_for_element(element)
+		if model_path != "":
+			f.call("apply_character_model", model_path)
 	if f.has_method("_update_hp_bar"):
 		f.call("_update_hp_bar")
 	if f is Node3D:

@@ -23,7 +23,7 @@ const NATION_ACCENT := [
 static func style_arena(scene: Node, center: Vector3, arena_index: int) -> void:
 	if scene == null or not scene.is_inside_tree():
 		return
-	if scene.get_node_or_null("JapaneseThemeRoot") != null:
+	if scene.get_node_or_null("JapaneseThemeRoot") != null or scene.get_node_or_null("MoonlitNightRoot") != null or scene.get_node_or_null("DaylightRoot") != null:
 		return
 
 	var root := Node3D.new()
@@ -90,6 +90,75 @@ static func _apply_sky_and_lighting(scene: Node, arena_index: int) -> void:
 	if sun != null:
 		sun.light_color = sun_col
 		sun.light_energy = sun_energy
+
+
+# ---------- Unified Day & Night Avatar Sky System ----------
+static func apply_sky_lighting(scene: Node, center: Vector3, nation_idx: int, is_day: bool) -> void:
+	if is_day:
+		apply_daylight(scene, center, nation_idx)
+	else:
+		apply_moonlit_night(scene, center, nation_idx)
+
+
+static func apply_daylight(scene: Node, center: Vector3, nation_idx := 0) -> void:
+	if scene == null:
+		return
+	var env_node: WorldEnvironment = scene.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	if env_node == null:
+		env_node = WorldEnvironment.new()
+		env_node.name = "WorldEnvironment"
+		scene.add_child(env_node)
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var mat := ProceduralSkyMaterial.new()
+	match nation_idx % 5:
+		0: # Air Temple: crisp mountain blue & golden sunlit horizon
+			mat.sky_top_color = Color(0.14, 0.44, 0.86)
+			mat.sky_horizon_color = Color(0.72, 0.86, 0.98)
+			mat.ground_bottom_color = Color(0.24, 0.30, 0.36)
+			mat.ground_horizon_color = Color(0.64, 0.78, 0.90)
+		1: # Water Tribe: crisp arctic daylight
+			mat.sky_top_color = Color(0.10, 0.38, 0.80)
+			mat.sky_horizon_color = Color(0.68, 0.88, 0.99)
+			mat.ground_bottom_color = Color(0.18, 0.32, 0.46)
+			mat.ground_horizon_color = Color(0.60, 0.82, 0.96)
+		2: # Ba Sing Se: warm sunlit golden-afternoon sky
+			mat.sky_top_color = Color(0.18, 0.48, 0.84)
+			mat.sky_horizon_color = Color(0.84, 0.88, 0.78)
+			mat.ground_bottom_color = Color(0.26, 0.28, 0.22)
+			mat.ground_horizon_color = Color(0.70, 0.76, 0.64)
+		3: # Fire Nation: dramatic volcanic golden sunset
+			mat.sky_top_color = Color(0.24, 0.22, 0.46)
+			mat.sky_horizon_color = Color(0.96, 0.52, 0.24)
+			mat.ground_bottom_color = Color(0.22, 0.14, 0.12)
+			mat.ground_horizon_color = Color(0.80, 0.42, 0.20)
+		_: # Republic City: bright coastal afternoon
+			mat.sky_top_color = Color(0.16, 0.46, 0.84)
+			mat.sky_horizon_color = Color(0.76, 0.88, 0.96)
+			mat.ground_bottom_color = Color(0.20, 0.26, 0.34)
+			mat.ground_horizon_color = Color(0.62, 0.78, 0.88)
+
+	mat.sky_curve = 0.22
+	mat.sun_angle_max = 18.0
+	sky.sky_material = mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.68
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.12
+	env.fog_enabled = true
+	env.fog_light_color = mat.sky_horizon_color
+	env.fog_density = 0.0018
+	env_node.environment = env
+
+	var root := Node3D.new()
+	root.name = "DaylightRoot"
+	scene.add_child(root)
+	_spawn_sakura_petals(root, center)
 
 
 # ---------- Moonlit Ancient Chinese / Japanese Night Mode (Story Mode) ----------

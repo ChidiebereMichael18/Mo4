@@ -3,20 +3,20 @@ extends CharacterBody3D
 signal health_changed(value: float)
 
 # ---------- Settings (editable in the Inspector) ----------
-@export var speed := 9.8
-@export var slide_speed := 17.5          # speed while sliding (hold Shift while moving)
-@export var jump_velocity := 8.2
-@export var gravity_mult := 1.6
+@export var speed := 10.6
+@export var slide_speed := 18.5          # speed while sliding (hold Shift while moving)
+@export var jump_velocity := 10.2
+@export var gravity_mult := 2.65
 @export var jump_skip := 0.3             # seconds of the jump clip to skip
-@export var jump_speed_mult := 1.0       # playback speed of the jump clip
-@export var flip_speed_mult := 1.10
-@export var air_shot_delay := 0.25       # seconds between shots while flipping
+@export var jump_speed_mult := 1.25      # playback speed of the jump clip
+@export var flip_speed_mult := 1.35
+@export var air_shot_delay := 0.20       # seconds between shots while flipping
 @export var max_health := 300.0
 @export var element_scenes: Array[PackedScene]   # order: air, water, earth, fire
 @export var defense_scenes: Array[PackedScene]   # order: air shield, ice wall, earth wall, fire wall
 @export var combo_reset := 2.2                   # seconds of pause before the light chain restarts
-@export var light_cooldown := 0.2              # left click / J: seconds after the shot leaves before the next attack
-@export var heavy_cooldown := 2.0                # right click / H
+@export var light_cooldown := 0.14               # left click / J: seconds after the shot leaves before the next attack
+@export var heavy_cooldown := 1.6                # right click / H
 @export var uppercut_start := 0.0
 @export var uppercut_peak := 0.35   # when the fist is highest: the rocks appear here
 @export var uppercut_end := 0.9
@@ -103,6 +103,11 @@ var _hud_flow_bar: ProgressBar = null
 var _hud_flow_label: Label = null
 var _hud_crosshair: Panel = null
 var _hud_cross_style: StyleBoxFlat = null
+var _hud_combo_label: Label = null
+var _hit_combo := 0
+var _hit_combo_t := 0.0
+var lock_target: Node3D = null
+var _lock_marker: MeshInstance3D = null
 var current_anim := ""
 var floor_y := 0.0               # height of the ground you last stood on
 var kill_set := false
@@ -502,6 +507,22 @@ func _build_hud() -> void:
 	_hud_toast.modulate.a = 0.0
 	$HUD.add_child(_hud_toast)
 
+	# Animated Combo Counter on right side of screen (3 HIT!, 5 HIT!, 10 HIT!)
+	_hud_combo_label = Label.new()
+	_hud_combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_combo_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_hud_combo_label.offset_left = -220
+	_hud_combo_label.offset_right = -24
+	_hud_combo_label.offset_top = -60
+	_hud_combo_label.offset_bottom = 20
+	_hud_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hud_combo_label.add_theme_font_size_override("font_size", 36)
+	_hud_combo_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
+	_hud_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
+	_hud_combo_label.add_theme_constant_override("outline_size", 6)
+	_hud_combo_label.modulate.a = 0.0
+	$HUD.add_child(_hud_combo_label)
+
 	# Crisp center aiming crosshair
 	var ch_center := CenterContainer.new()
 	ch_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -521,10 +542,12 @@ func _build_hud() -> void:
 
 	# Bottom-center modern action bar (6 sculpted tiles with keycap badges + element accent bars)
 	var bar_holder := CenterContainer.new()
+	bar_holder.name = "SkillBar"
 	bar_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bar_holder.offset_top = -82
 	bar_holder.offset_bottom = -14
+	bar_holder.visible = not GameState.touch_enabled()
 	$HUD.add_child(bar_holder)
 
 	var row := HBoxContainer.new()
@@ -629,6 +652,9 @@ func _update_hud() -> void:
 			_hud_flow_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0))
 	if _hud_cd_slots.size() < 6:
 		return
+	var sb := $HUD.get_node_or_null("SkillBar")
+	if sb != null:
+		sb.visible = not (touch_mode or GameState.touch_enabled())
 	var el_col: Color = Fx.COLORS[element] if element >= 0 and element < Fx.COLORS.size() else Color.WHITE
 	var cds := [light_cd, heavy_cd, special_cd, wall_cd, dodge_cd, 0.0]
 	for i in 6:
@@ -697,44 +723,111 @@ func _facing() -> Vector3:
 	return Vector3(sin(model.rotation.y), 0.0, cos(model.rotation.y))
 
 
+func _lock_ok() -> bool:
+	return lock_target != null and is_instance_valid(lock_target) and not lock_target.get("dead")
+
+
+func _toggle_lock_on() -> void:
+	if _lock_ok():
+		_clear_lock_on()
+		_show_toast("FREE AIM", Color(0.82, 0.88, 0.96))
+		return
+	var fwd := -pivot.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else _facing()
+	var best: Node3D = null
+	var best_score := 9999.0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f == self or not is_instance_valid(f) or f.get("dead") or not Teams.is_enemy(self, f) or not (f is Node3D):
+			continue
+		var fn := f as Node3D
+		var to := fn.global_position - global_position
+		to.y = 0.0
+		var dist := to.length()
+		if dist < 0.5 or dist > 45.0:
+			continue
+		var dot := to.normalized().dot(fwd)
+		if dot < 0.15:
+			continue
+		var score := dist * (1.4 - dot)
+		if score < best_score:
+			best_score = score
+			best = fn
+	if best != null:
+		lock_target = best
+		_attach_lock_marker(best)
+		_show_toast("LOCKED ON", Color(1.0, 0.86, 0.36))
+
+
+func _clear_lock_on() -> void:
+	lock_target = null
+	if _lock_marker != null and is_instance_valid(_lock_marker):
+		_lock_marker.queue_free()
+	_lock_marker = null
+
+
+func _attach_lock_marker(target: Node3D) -> void:
+	if _lock_marker != null and is_instance_valid(_lock_marker):
+		_lock_marker.queue_free()
+	var m := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.45, 0.45, 0.45)
+	m.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.86, 0.28)
+	mat.no_depth_test = true
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = Vector3(0.0, 2.75, 0.0)
+	m.rotation_degrees.z = 180.0
+	target.add_child(m)
+	var tw := m.create_tween().set_loops()
+	tw.tween_property(m, "rotation:y", TAU, 1.1).as_relative()
+	_lock_marker = m
+
+
 func _aim_direction() -> Vector3:
-	var e := _nearest_enemy()
-	if e != null:
-		var to_e := e.global_position - global_position
-		to_e.y = 0.0
-		var cam_fwd := -cam.global_transform.basis.z
-		cam_fwd.y = 0.0
-		if to_e.length() > 0.2 and cam_fwd.length() > 0.01:
-			# Gently snap toward nearby enemy in front of camera if aimed close
-			if to_e.normalized().dot(cam_fwd.normalized()) > 0.65:
-				return to_e.normalized()
+	# Pure facing/camera aim — NEVER snaps to enemies behind your back! Only tracks lock_target when Lock-On is active.
+	if _lock_ok():
+		var to_t := lock_target.global_position - global_position
+		to_t.y = 0.0
+		if to_t.length() > 0.1:
+			return to_t.normalized()
 	var fwd := -pivot.global_basis.z
 	fwd.y = 0.0
 	return fwd.normalized() if fwd.length() > 0.01 else _facing()
 
 
 func _target_point(maxd := 25.0) -> Vector3:
-	var e := _nearest_enemy()
-	if e != null and global_position.distance_to(e.global_position) <= maxd:
-		return e.global_position
-	var fwd := -pivot.global_basis.z
-	fwd.y = 0.0
-	if fwd.length() < 0.01:
-		fwd = _facing()
-	return global_position + fwd.normalized() * minf(10.0, maxd)
+	if _lock_ok() and global_position.distance_to(lock_target.global_position) <= maxd:
+		return lock_target.global_position
+	var fwd := _aim_direction()
+	return global_position + fwd * minf(12.0, maxd)
 
 
 func _smart_aim(from_pos: Vector3) -> Vector3:
-	var base := _aim_direction()
-	var e := _nearest_enemy()
-	if e != null:
-		var aim_pt := e.global_position + Vector3(0, 1.0, 0)
+	# Strictly shoots where you are facing — zero hidden aim-assist behind you, and NEVER dips into the floor!
+	if _lock_ok():
+		var aim_pt := lock_target.global_position + Vector3(0.0, 1.05, 0.0)
 		var d := aim_pt - from_pos
 		if d.length() > 0.1:
 			return d.normalized()
+	var base := _aim_direction()
+	# Standing on the floor: always shoot level horizontally (only pitch UP if explicitly looking skyward)
 	if is_on_floor() and not _lifted():
+		if cam != null and is_instance_valid(cam):
+			var cam_y := (-cam.global_transform.basis.z).y
+			if cam_y > 0.14:
+				return Vector3(base.x, clampf(cam_y, 0.0, 0.45), base.z).normalized()
 		return base
-	return Vector3(base.x, -0.2, base.z).normalized()
+	# Airborne / lifted: allow gentle downward aim toward grounded enemies
+	if cam != null and is_instance_valid(cam):
+		var cam_fwd := -cam.global_transform.basis.z
+		cam_fwd.y = clampf(cam_fwd.y, -0.35, 0.25)
+		if cam_fwd.length() > 0.01:
+			return cam_fwd.normalized()
+	return Vector3(base.x, -0.15, base.z).normalized()
 
 
 func _mouse_point(y: float) -> Vector3:
@@ -781,6 +874,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_E: _flow_burst()
 				KEY_F: _guard_start()
 				KEY_Q: _dodge()
+				KEY_V: _toggle_lock_on()
 				KEY_ESCAPE, KEY_TAB:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 				KEY_R:
@@ -798,6 +892,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_attack()
 				MOUSE_BUTTON_RIGHT:
 					_heavy()
+				MOUSE_BUTTON_MIDDLE:
+					_toggle_lock_on()
 				MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2:
 					_dodge()
 
@@ -828,6 +924,16 @@ func add_shake(amount: float) -> void:
 func on_hit_landed(dmg: float) -> void:
 	add_shake(clampf(dmg * 0.01, 0.03, 0.18))
 	flow = minf(100.0, flow + 12.0)
+	_hit_combo += 1
+	_hit_combo_t = 3.2
+	if _hud_combo_label != null and _hit_combo >= 2:
+		_hud_combo_label.text = "%d HIT!" % _hit_combo
+		var c := Color(1.0, 0.96, 0.85) if _hit_combo < 5 else (Color(1.0, 0.84, 0.28) if _hit_combo < 10 else Color(1.0, 0.42, 0.18))
+		_hud_combo_label.add_theme_color_override("font_color", c)
+		_hud_combo_label.modulate.a = 1.0
+		_hud_combo_label.scale = Vector2(1.28, 1.28)
+		var ctw := _hud_combo_label.create_tween()
+		ctw.tween_property(_hud_combo_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _hud_cross_style != null and _hud_crosshair != null:
 		_hud_cross_style.border_color = Color(1.0, 0.92, 0.35, 1.0)
 		var tw := _hud_crosshair.create_tween()
@@ -850,6 +956,21 @@ func _physics_process(delta: float) -> void:
 	inv = maxf(0.0, inv - delta)
 	deflect_t = maxf(0.0, deflect_t - delta)
 	flinch = move_toward(flinch, 0.0, delta * 2.5)
+	if _hit_combo_t > 0.0:
+		_hit_combo_t -= delta
+		if _hit_combo_t <= 0.0:
+			_hit_combo = 0
+			if _hud_combo_label != null:
+				_hud_combo_label.modulate.a = 0.0
+	if lock_target != null and not _lock_ok():
+		_clear_lock_on()
+	if _lock_ok():
+		var to_l := lock_target.global_position - global_position
+		to_l.y = 0.0
+		if to_l.length() > 0.5:
+			var target_yaw := atan2(-to_l.x, -to_l.z)
+			cam_yaw = lerp_angle(cam_yaw, target_yaw, 8.0 * delta)
+			pivot.rotation = Vector3(0.0, cam_yaw, 0.0)
 	_update_hud()
 
 	if dead:
@@ -1002,6 +1123,9 @@ func _move(delta: float) -> void:
 		dodge_t -= delta
 		velocity.x = dodge_vec.x
 		velocity.z = dodge_vec.z
+		# Smooth athletic momentum decay during running kicks / dodges (no abrupt brick-wall stop!)
+		if not (current_anim in ["dodge", "flyingDodge", "Roll", "roll"]):
+			dodge_vec = dodge_vec.lerp(Vector3.ZERO, 1.0 - exp(-5.5 * delta))
 		if dodge_t <= 0.0 and busy and current_anim in ["dodge", "flyingDodge", "Roll", "roll"]:
 			busy = false
 			current_anim = ""
@@ -1014,28 +1138,35 @@ func _move(delta: float) -> void:
 	dir = dir.normalized()
 	var moving := dir.length() > 0.1
 	var spd := 0.0 if guarding else speed
-	var accel := speed * 8.0 if is_on_floor() else 22.0
+	var accel := (86.0 if moving else 64.0) if is_on_floor() else 28.0
 	if gliding:
 		spd = slide_speed
-		accel = 14.0
+		accel = 22.0
 	elif _lifted():
-		spd = speed * 0.85
+		spd = speed * 0.90
 	elif busy:
-		spd = 0.0 if is_on_floor() else speed * 0.45   # plant feet solidly during attacks — zero sideways foot-sliding!
-		accel = 28.0
+		spd = 0.0 if is_on_floor() else speed * 0.55   # plant feet solidly during attacks — zero sideways foot-sliding!
+		accel = 38.0
 	velocity.x = move_toward(velocity.x, dir.x * spd, accel * delta)
 	velocity.z = move_toward(velocity.z, dir.z * spd, accel * delta)
 
 	if not flip_busy:
+		var prev_yaw := model.rotation.y
 		if guarding or busy:
-			_face(_aim_direction(), 13.0, delta)
+			_face(_aim_direction(), 34.0, delta)
 		else:
 			if gliding or (moving and not face_mouse_always):
-				_face(dir, 7.0 if gliding else 16.0, delta)
+				_face(dir, 11.0 if gliding else 18.0, delta)
 			else:
-				_face(_aim_direction(), 14.0, delta)
-		var lean := (0.3 if gliding else 0.0) - flinch
-		model.rotation.x = lerpf(model.rotation.x, lean, 14.0 * delta)
+				_face(_aim_direction(), 20.0, delta)
+		# Smooth athletic forward lean when running/surfing + subtle bank into sharp turns!
+		var horiz_spd := Vector2(velocity.x, velocity.z).length()
+		var run_lean := clampf(horiz_spd / maxf(speed, 1.0), 0.0, 1.0) * 0.09 if (moving and is_on_floor() and not busy) else 0.0
+		var target_lean := (0.28 if gliding else run_lean) - flinch
+		model.rotation.x = lerpf(model.rotation.x, target_lean, 12.0 * delta)
+		var yaw_delta := angle_difference(prev_yaw, model.rotation.y)
+		var target_bank := clampf(-yaw_delta * (4.5 if gliding else 2.2), -0.22, 0.22) if (moving or gliding) else 0.0
+		model.rotation.z = lerpf(model.rotation.z, target_bank, 10.0 * delta)
 		model.position.y = lerpf(model.position.y, ride_lift if gliding else 0.0, 10.0 * delta)
 
 
@@ -1332,7 +1463,8 @@ func _nearest_enemy() -> Node3D:
 func _shoot(aim: Vector3, origin: Vector3, dmg: float, size: float, variant := 0, extra := {}) -> void:
 	if element >= element_scenes.size() or element_scenes[element] == null:
 		return
-	Bend.spawn(self, element_scenes[element], element, aim, origin, floor_y, is_on_floor() and not _lifted(), dmg, size, variant, extra, _nearest_enemy())
+	var homing_t: Node3D = lock_target if _lock_ok() else null
+	Bend.spawn(self, element_scenes[element], element, aim, origin, floor_y, is_on_floor() and not _lifted(), dmg, size, variant, extra, homing_t)
 
 
 # ---------- Move runner ----------
@@ -1436,7 +1568,6 @@ func _run_attack_kick(clip_name: String) -> void:
 	var aim := _aim_direction()
 	var aim_flat := Vector3(aim.x, 0.0, aim.z)
 	aim_flat = aim_flat.normalized() if aim_flat.length() > 0.05 else _facing()
-	model.rotation.y = atan2(aim_flat.x, aim_flat.z)
 	step_variant = combo_index % Bend.VARIANTS[element].size()
 	combo_index += 1
 	var c_len := anim.get_animation(clip_name).length
@@ -1475,9 +1606,6 @@ func _combo_step() -> void:
 	step_variant = combo_index % Bend.VARIANTS[element].size()
 	combo_index += 1
 	in_combo = true
-
-	var aim := _aim_direction()
-	model.rotation.y = atan2(aim.x, aim.z)
 
 	var events := []
 	var rel: Array = step["releases"]
@@ -1528,8 +1656,6 @@ func _heavy() -> void:
 		return
 	heavy_cd = heavy_cooldown
 	light_cd = maxf(light_cd, 0.8)
-	var aim := _aim_direction()
-	model.rotation.y = atan2(aim.x, aim.z)
 	if element == EARTH and anim.has_animation("legSweep"):
 		var ls_len := anim.get_animation("legSweep").length
 		_run_move("legSweep", 0.0, ls_len, [[ls_len * 0.48, _heavy_hit]], 1.25)
@@ -1783,15 +1909,14 @@ func _cast_lightning() -> void:
 
 func _fire_lightning_strike() -> void:
 	var origin := hand.global_position
-	var e := _nearest_enemy()
 	var end_pos: Vector3
-	if e != null and global_position.distance_to(e.global_position) <= 40.0:
-		end_pos = e.global_position + Vector3(0.0, 1.1, 0.0)
+	if _lock_ok() and global_position.distance_to(lock_target.global_position) <= 40.0:
+		end_pos = lock_target.global_position + Vector3(0.0, 1.1, 0.0)
 	else:
-		end_pos = origin + _smart_aim(origin) * 34.0
+		end_pos = origin + _smart_aim(origin) * 32.0
 	Fx.lightning_bolt(get_parent(), origin, end_pos, self, 34.0)
 	# Follow up with 2 sky-strike storm bolts around the impact!
-	var ground_pos := Vector3(end_pos.x, e.global_position.y if e != null else floor_y, end_pos.z)
+	var ground_pos := Vector3(end_pos.x, lock_target.global_position.y if _lock_ok() else floor_y, end_pos.z)
 	for i in 2:
 		var off := Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0))
 		_strike_later(ground_pos + off, 0.35 * float(i + 1))
@@ -2232,17 +2357,17 @@ func _update_animation() -> void:
 			if fall_c != "" and fall_c != current_anim:
 				anim.speed_scale = 1.0
 				current_anim = fall_c
-				anim.play(fall_c, 0.15, 0.5)
+				anim.play(fall_c, 0.10, 1.15)
 		return
 
 	jumping = false
 	var horizontal := Vector2(velocity.x, velocity.z).length()
 	if horizontal > 0.45:
 		var run_clip := _clip(["run", "walk"])
-		var run_spd := clampf(horizontal / maxf(speed, 0.1), 0.9, 1.35)
+		var run_spd := clampf(horizontal / maxf(speed, 0.1), 1.0, 1.48)
 		if run_clip != "" and (run_clip != current_anim or not anim.is_playing()):
 			current_anim = run_clip
-			anim.play(run_clip, 0.12, run_spd)
+			anim.play(run_clip, 0.08, run_spd)
 		elif run_clip == current_anim:
 			anim.speed_scale = run_spd
 	else:

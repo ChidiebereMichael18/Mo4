@@ -7,18 +7,27 @@ const ROUNDS_TO_WIN := 2
 
 # Edit these to your real arena files. Arenas whose file doesn't exist are hidden from the menu.
 const ARENAS := [
-	{"name": "Waterfall Courtyard", "path": "res://scenes/arena2.tscn"},
-	{"name": "Temple Stage",        "path": "res://scenes/arena3.tscn"},
+	{"name": "Spirit Sanctuary", "path": "res://scenes/spirit_arena.tscn"},
+	{"name": "Temple Stage",     "path": "res://scenes/arena3.tscn"},
 ]
 
 const CHARACTERS := [
-	{"name": "Ninja (Air)",       "path": "res://assets/models/Ch24_nonPBR.fbx",              "element": 0},
-	{"name": "Abe (Air)",         "path": "res://assets/characters/abe.fbx",                  "element": 0},
-	{"name": "Kachujin (Water)",  "path": "res://assets/characters/Kachujin G Rosales.fbx",   "element": 1},
-	{"name": "Lola (Earth)",      "path": "res://assets/characters/Lola B Styperek.fbx",      "element": 2},
-	{"name": "Exo Red (Fire)",    "path": "res://assets/characters/exo_red.fbx",              "element": 3},
-	{"name": "Knight D (Fire)",   "path": "res://assets/characters/Knight D Pelegrini.fbx",   "element": 3},
+	{"name": "Ninja (Air)",          "path": "res://assets/models/Ch24_nonPBR.fbx",              "element": 0},
+	{"name": "Abe (Air)",            "path": "res://assets/characters/abe.fbx",                  "element": 0},
+	{"name": "Kachujin (Water)",     "path": "res://assets/characters/Kachujin G Rosales.fbx",   "element": 1},
+	{"name": "Earth Soldier (Earth)","path": "res://assets/characters/EarthSoldier.fbx",         "element": 2},
+	{"name": "Lola (Earth)",         "path": "res://assets/characters/Lola B Styperek.fbx",      "element": 2},
+	{"name": "Exo Red (Fire)",       "path": "res://assets/characters/exo_red.fbx",              "element": 3},
+	{"name": "Knight D (Fire)",      "path": "res://assets/characters/Knight D Pelegrini.fbx",   "element": 3},
 ]
+
+# Official element-to-character assignments for AI fighters & Story Mode enemies
+const ELEMENT_MODELS := {
+	0: ["res://assets/models/Ch24_nonPBR.fbx"],
+	1: ["res://assets/characters/Kachujin G Rosales.fbx"],
+	2: ["res://assets/characters/EarthSoldier.fbx", "res://assets/characters/Lola B Styperek.fbx"],
+	3: ["res://assets/characters/exo_red.fbx", "res://assets/characters/Knight D Pelegrini.fbx"],
+}
 
 var arena_index := 0
 var story_chapter := 0      # 0 Republic City, 1 Northern Water Tribe, 2 Ba Sing Se, 3 Fire Nation
@@ -34,10 +43,39 @@ var menu_start := "title"
 var wins := [0, 0]
 var round_number := 1
 var touch_mode := 0         # 0 auto, 1 on, 2 off
+var time_of_day := 0        # 0 auto (mix of day & night), 1 day, 2 night
+var chapters_cleared: Array = []
 
 func _ready() -> void:
 	load_settings()
 	apply_settings()
+
+
+func mark_chapter_cleared(idx: int) -> void:
+	if not chapters_cleared.has(idx):
+		chapters_cleared.append(idx)
+		save_settings()
+
+
+func is_chapter_cleared(idx: int) -> bool:
+	return chapters_cleared.has(idx)
+
+
+func is_daytime(default_day := false) -> bool:
+	if time_of_day == 1:
+		return true
+	if time_of_day == 2:
+		return false
+	return default_day
+
+
+func pick_model_for_element(el: int, variant := -1) -> String:
+	var list: Array = ELEMENT_MODELS.get(el, ELEMENT_MODELS[3])
+	if list.is_empty():
+		return ""
+	if variant >= 0:
+		return str(list[variant % list.size()])
+	return str(list[randi() % list.size()])
 
 
 func available_arenas() -> Array:
@@ -99,6 +137,8 @@ func save_settings() -> void:
 	cf.set_value("choices", "player_character", player_character)
 	cf.set_value("choices", "difficulty", difficulty)
 	cf.set_value("settings", "touch_mode", touch_mode)
+	cf.set_value("settings", "time_of_day", time_of_day)
+	cf.set_value("story", "chapters_cleared", chapters_cleared)
 	cf.save("user://settings.cfg")
 
 
@@ -114,3 +154,7 @@ func load_settings() -> void:
 	player_character = cf.get_value("choices", "player_character", player_character)
 	difficulty = cf.get_value("choices", "difficulty", difficulty)
 	touch_mode = cf.get_value("settings", "touch_mode", touch_mode)
+	time_of_day = cf.get_value("settings", "time_of_day", time_of_day)
+	var saved_ch: Variant = cf.get_value("story", "chapters_cleared", [])
+	if saved_ch is Array:
+		chapters_cleared = saved_ch

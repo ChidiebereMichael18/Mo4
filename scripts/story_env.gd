@@ -91,6 +91,75 @@ static func _solid_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Materia
 	return sb
 
 
+static func _make_staircase(parent: Node3D, bottom_center: Vector3, width: float, rise_h: float, run_l: float, rot_y_deg: float, step_mat: Material, rail_mat: Material, lantern_col := Color.BLACK) -> Node3D:
+	# Carved multi-step visual staircase + smooth invisible sloped collision ramp so CharacterBody3D sprints/surfs up & down seamlessly!
+	var root := Node3D.new()
+	root.position = bottom_center
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var steps := clampi(int(round(rise_h / 0.28)), 8, 22)
+	var step_h := rise_h / float(steps)
+	var step_d := run_l / float(steps)
+	for i in steps:
+		var h := step_h * float(i + 1)
+		var z := -step_d * (float(i) + 0.5)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(width, h, step_d + 0.04)
+		mi.mesh = bm
+		mi.material_override = step_mat
+		mi.position = Vector3(0.0, h * 0.5, z)
+		root.add_child(mi)
+
+	# Smooth sloped collision ramp flush with the step noses (no snagging!)
+	var hyp := sqrt(rise_h * rise_h + run_l * run_l)
+	var ang := atan2(rise_h, run_l)
+	var ramp_sb := StaticBody3D.new()
+	ramp_sb.collision_layer = 1
+	ramp_sb.collision_mask = 0
+	var ramp_cs := CollisionShape3D.new()
+	var ramp_bx := BoxShape3D.new()
+	ramp_bx.size = Vector3(width, 0.40, hyp + 0.35)
+	ramp_cs.shape = ramp_bx
+	ramp_sb.add_child(ramp_cs)
+	var mid := Vector3(0.0, rise_h * 0.5, -run_l * 0.5) - Vector3(0.0, cos(ang), sin(ang)) * 0.20
+	ramp_sb.position = mid
+	ramp_sb.rotation.x = ang
+	root.add_child(ramp_sb)
+
+	# Carved sloped side cheeks / stone balustrades along both sides of the stairs
+	for s_val in [-1.0, 1.0]:
+		var s: float = float(s_val)
+		var side_x: float = s * (width * 0.5 + 0.38)
+		var wall_sb := StaticBody3D.new()
+		wall_sb.collision_layer = 1
+		wall_sb.collision_mask = 0
+		var wcs := CollisionShape3D.new()
+		var wbx := BoxShape3D.new()
+		wbx.size = Vector3(0.76, 1.25, hyp + 0.4)
+		wcs.shape = wbx
+		wall_sb.add_child(wcs)
+		var wmi := MeshInstance3D.new()
+		var wbm := BoxMesh.new()
+		wbm.size = Vector3(0.76, 1.25, hyp + 0.4)
+		wmi.mesh = wbm
+		wmi.material_override = rail_mat
+		wall_sb.add_child(wmi)
+		wall_sb.position = Vector3(side_x, rise_h * 0.5 + 0.35, -run_l * 0.5)
+		wall_sb.rotation.x = ang
+		root.add_child(wall_sb)
+
+		# Carved bottom & top newel pillars
+		_solid_box(root, Vector3(side_x, 0.85, 0.2), Vector3(0.95, 1.7, 0.95), rail_mat)
+		_solid_box(root, Vector3(side_x, rise_h + 0.85, -run_l - 0.2), Vector3(0.95, 1.7, 0.95), rail_mat)
+		if lantern_col.a > 0.0 and lantern_col != Color.BLACK:
+			var lant_top := JapaneseTheme.make_chinese_lantern(lantern_col, false)
+			lant_top.position = Vector3(side_x, rise_h + 2.25, -run_l - 0.2)
+			root.add_child(lant_top)
+	return root
+
+
 static func _solid_cyl(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, height: float, mat: Material, segs := 14) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
@@ -416,20 +485,41 @@ static func _make_tree(parent: Node3D, pos: Vector3, foliage_col: Color, scale_m
 		root.add_child(can)
 
 
-# ---------- Main Entrypoint: Builds a Complete, Handcrafted Multi-Zone Nation Stronghold ----------
+# Returns the exact floor height of the 3-tier Story stronghold for any Z coordinate
+static func tier_y(z: float) -> float:
+	if z >= -36.0:
+		return 0.0
+	if z > -48.0:
+		return lerpf(0.0, 4.2, (-36.0 - z) / 12.0)
+	if z >= -116.0:
+		return 4.2
+	if z > -128.0:
+		return lerpf(4.2, 8.4, (-116.0 - z) / 12.0)
+	return 8.4
+
+
+# ---------- Main Entrypoint: Builds a Complete, Handcrafted 3-Tier Multi-Level Nation Stronghold ----------
 static func build_chapter(parent: Node3D, ch: Dictionary, chapter_idx: int) -> void:
 	_load_rock_assets()
 
+	var cid := str(ch.get("id", "air_temple"))
+	var default_day := (cid == "air_temple" or cid == "ba_sing_se")
+	var is_day := GameState.is_daytime(default_day)
+
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-34.0, 28.0, 0.0)
-	sun.light_color = Color(0.76, 0.86, 1.0)
-	sun.light_energy = 0.82
+	if is_day:
+		sun.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+		sun.light_color = Color(1.0, 0.95, 0.86) if cid != "fire_nation" else Color(1.0, 0.72, 0.44)
+		sun.light_energy = 1.32
+	else:
+		sun.rotation_degrees = Vector3(-34.0, 28.0, 0.0)
+		sun.light_color = Color(0.76, 0.86, 1.0)
+		sun.light_energy = 0.82
 	sun.shadow_enabled = true
 	parent.add_child(sun)
 
-	JapaneseTheme.apply_moonlit_night(parent, Vector3(0.0, 0.0, -32.0), chapter_idx)
+	JapaneseTheme.apply_sky_lighting(parent, Vector3(0.0, 4.0, -60.0), chapter_idx, is_day)
 
-	var cid := str(ch.get("id", "air_temple"))
 	var lcol: Color = ch.get("lantern_color", Color(1.0, 0.68, 0.22))
 
 	# Nation-specific material palettes (rich carved stone, lacquer wood, glazed tile roofs, warm shoji windows)
@@ -493,72 +583,102 @@ static func build_chapter(parent: Node3D, ch: Dictionary, chapter_idx: int) -> v
 	sea.position = Vector3(0.0, -2.2, -90.0)
 	parent.add_child(sea)
 
-	# 2. MASSIVE Carved Flagstone Stronghold Floor (220m wide x 260m long, z=+40 to z=-220)
-	_solid_box(parent, Vector3(0.0, -0.6, -90.0), Vector3(220.0, 1.2, 260.0), floor_mat)
+	# 2. EPIC 3-TIER STRONGHOLD FLOORS (Lower Court y=0.0 -> Mid Terrace y=4.2 -> Upper Boss Sanctum y=8.4!)
+	var t2 := 4.2
+	var t3 := 8.4
+	# Tier 1: Lower Courtyard (z = +40 to -48, y = 0.0)
+	_solid_box(parent, Vector3(0.0, -0.6, -4.0), Vector3(220.0, 1.2, 88.0), floor_mat)
+	# Tier 2: Mid Temple Terrace (z = -48 to -128, y = 4.2)
+	_solid_box(parent, Vector3(0.0, t2 * 0.5, -88.0), Vector3(220.0, t2, 80.0), floor_mat)
+	# Tier 3: Upper Royal Boss Sanctum (z = -128 to -220, y = 8.4)
+	_solid_box(parent, Vector3(0.0, t3 * 0.5, -174.0), Vector3(220.0, t3, 92.0), floor_mat)
 
-	# 3. Carved Stone Balustrades framing the huge stronghold perimeter
-	_make_balustrade(parent, Vector3(-108.0, 0.0, 38.0), Vector3(-108.0, 0.0, -218.0), wall_mat, gold_trim)
-	_make_balustrade(parent, Vector3(108.0, 0.0, 38.0), Vector3(108.0, 0.0, -218.0), wall_mat, gold_trim)
+	# 2b. GRAND CLIMBABLE CARVED STONE STAIRCASES connecting Tier 1 -> Tier 2 -> Tier 3!
+	# Tier 1 -> Tier 2 (z=-36 to -48, rising 0.0 -> 4.2m): wide 20m center stairs + twin 10m flanking stairs
+	_make_staircase(parent, Vector3(0.0, 0.0, -36.0), 20.0, t2, 12.0, 0.0, floor_mat, wall_mat, lcol)
+	_make_staircase(parent, Vector3(-36.0, 0.0, -36.0), 10.0, t2, 12.0, 0.0, floor_mat, wall_mat, lcol)
+	_make_staircase(parent, Vector3(36.0, 0.0, -36.0), 10.0, t2, 12.0, 0.0, floor_mat, wall_mat, lcol)
+	# Tier 2 -> Tier 3 (z=-116 to -128, rising 4.2 -> 8.4m): wide 22m palace stairs + twin 10m flanking stairs
+	_make_staircase(parent, Vector3(0.0, t2, -116.0), 22.0, t3 - t2, 12.0, 0.0, floor_mat, wall_mat, lcol)
+	_make_staircase(parent, Vector3(-36.0, t2, -116.0), 10.0, t3 - t2, 12.0, 0.0, floor_mat, wall_mat, lcol)
+	_make_staircase(parent, Vector3(36.0, t2, -116.0), 10.0, t3 - t2, 12.0, 0.0, floor_mat, wall_mat, lcol)
+
+	# 3. Carved Stone Balustrades framing each tier's perimeter & overlooks
+	# Tier 1 sides & south edge
+	_make_balustrade(parent, Vector3(-108.0, 0.0, 38.0), Vector3(-108.0, 0.0, -47.0), wall_mat, gold_trim)
+	_make_balustrade(parent, Vector3(108.0, 0.0, 38.0), Vector3(108.0, 0.0, -47.0), wall_mat, gold_trim)
 	_make_balustrade(parent, Vector3(-108.0, 0.0, 38.0), Vector3(108.0, 0.0, 38.0), wall_mat, gold_trim)
-	_make_balustrade(parent, Vector3(-108.0, 0.0, -218.0), Vector3(108.0, 0.0, -218.0), wall_mat, gold_trim)
+	# Tier 2 sides & terrace overlook railings (leaving stairs wide open!)
+	_make_balustrade(parent, Vector3(-108.0, t2, -48.0), Vector3(-108.0, t2, -127.0), wall_mat, gold_trim)
+	_make_balustrade(parent, Vector3(108.0, t2, -48.0), Vector3(108.0, t2, -127.0), wall_mat, gold_trim)
+	_make_balustrade(parent, Vector3(-106.0, t2, -48.2), Vector3(-42.0, t2, -48.2), wall_mat, roof_mat)
+	_make_balustrade(parent, Vector3(-30.0, t2, -48.2), Vector3(-11.0, t2, -48.2), wall_mat, roof_mat)
+	_make_balustrade(parent, Vector3(11.0, t2, -48.2), Vector3(30.0, t2, -48.2), wall_mat, roof_mat)
+	_make_balustrade(parent, Vector3(42.0, t2, -48.2), Vector3(106.0, t2, -48.2), wall_mat, roof_mat)
+	# Tier 3 sides, north edge & upper sanctum overlook railings
+	_make_balustrade(parent, Vector3(-108.0, t3, -128.0), Vector3(-108.0, t3, -218.0), wall_mat, gold_trim)
+	_make_balustrade(parent, Vector3(108.0, t3, -128.0), Vector3(108.0, t3, -218.0), wall_mat, gold_trim)
+	_make_balustrade(parent, Vector3(-108.0, t3, -218.0), Vector3(108.0, t3, -218.0), wall_mat, gold_trim)
+	_make_balustrade(parent, Vector3(-106.0, t3, -128.2), Vector3(-42.0, t3, -128.2), wall_mat, roof_mat)
+	_make_balustrade(parent, Vector3(-30.0, t3, -128.2), Vector3(-12.0, t3, -128.2), wall_mat, roof_mat)
+	_make_balustrade(parent, Vector3(12.0, t3, -128.2), Vector3(30.0, t3, -128.2), wall_mat, roof_mat)
+	_make_balustrade(parent, Vector3(42.0, t3, -128.2), Vector3(106.0, t3, -128.2), wall_mat, roof_mat)
 
-	# 4. Two Grand East Asian Torii Archway Gates (Outer Gate at z=-32 & Inner Sanctum Gate at z=-115!)
-	_make_torii_arch(parent, Vector3(0.0, 0.0, -32.0), 22.0, 10.5, wood_mat, roof_mat, wall_mat, lcol)
-	_make_balustrade(parent, Vector3(-106.0, 0.0, -32.0), Vector3(-13.0, 0.0, -32.0), wall_mat, roof_mat)
-	_make_balustrade(parent, Vector3(13.0, 0.0, -32.0), Vector3(106.0, 0.0, -32.0), wall_mat, roof_mat)
+	# 4. Two Grand East Asian Torii Archway Gates perched atop each staircase!
+	_make_torii_arch(parent, Vector3(0.0, t2, -50.0), 22.0, 10.5, wood_mat, roof_mat, wall_mat, lcol)
+	_make_torii_arch(parent, Vector3(0.0, t3, -130.0), 24.0, 11.5, wood_mat, roof_mat, wall_mat, lcol)
 
-	_make_torii_arch(parent, Vector3(0.0, 0.0, -115.0), 24.0, 11.5, wood_mat, roof_mat, wall_mat, lcol)
-	_make_balustrade(parent, Vector3(-106.0, 0.0, -115.0), Vector3(-14.0, 0.0, -115.0), wall_mat, roof_mat)
-	_make_balustrade(parent, Vector3(14.0, 0.0, -115.0), Vector3(106.0, 0.0, -115.0), wall_mat, roof_mat)
-
-	# 5. Real Photogrammetry Rock Cover & Natural Formations spread across the huge 260m battlefield
+	# 5. Real Photogrammetry Rock Cover & Natural Formations positioned accurately on each tier!
 	var cover_rock := _monolith_scene if _monolith_scene != null else _boulder_scene
 	for bp in [
 		[Vector3(-18.0, 0.0, -10.0), 4.2, 0.9, 25.0],
 		[Vector3(20.0, 0.0, -14.0), 4.6, 0.95, 140.0],
-		[Vector3(-42.0, 0.0, -64.0), 6.2, 1.1, 45.0],
-		[Vector3(44.0, 0.0, -68.0), 6.4, 1.15, 220.0],
-		[Vector3(-22.0, 0.0, -88.0), 5.0, 1.0, 90.0],
-		[Vector3(22.0, 0.0, -90.0), 5.0, 1.0, 270.0],
-		[Vector3(-34.0, 0.0, -148.0), 5.8, 1.1, 120.0],
-		[Vector3(34.0, 0.0, -150.0), 5.8, 1.1, 300.0],
+		[Vector3(-42.0, t2, -64.0), 6.2, 1.1, 45.0],
+		[Vector3(44.0, t2, -68.0), 6.4, 1.15, 220.0],
+		[Vector3(-22.0, t2, -88.0), 5.0, 1.0, 90.0],
+		[Vector3(22.0, t2, -90.0), 5.0, 1.0, 270.0],
+		[Vector3(-34.0, t3, -148.0), 5.8, 1.1, 120.0],
+		[Vector3(34.0, t3, -150.0), 5.8, 1.1, 300.0],
 	]:
 		_place_rock_prop(parent, _boulder_scene, bp[0], float(bp[1]), float(bp[2]), float(bp[3]), true, rock_tint)
 
-	# West & East Corner Sentinel Bastions (Zone 2: z=-64, x=±34)
+	# West & East Corner Sentinel Bastions on Tier 2 (z=-64, x=±34)
 	for s in [-1.0, 1.0]:
-		_place_rock_prop(parent, cover_rock, Vector3(s * 30.0, 0.0, -56.0), 6.0, 1.0, s * 35.0, true, rock_tint)
-		_make_balustrade(parent, Vector3(s * 24.0, 0.0, -58.0), Vector3(s * 24.0, 0.0, -72.0), wall_mat, roof_mat)
-		_make_brazier(parent, Vector3(s * 38.0, 0.0, -62.0), wall_mat, lcol)
+		_place_rock_prop(parent, cover_rock, Vector3(s * 30.0, t2, -58.0), 6.0, 1.0, s * 35.0, true, rock_tint)
+		_make_balustrade(parent, Vector3(s * 24.0, t2, -60.0), Vector3(s * 24.0, t2, -74.0), wall_mat, roof_mat)
+		_make_brazier(parent, Vector3(s * 38.0, t2, -64.0), wall_mat, lcol)
 
-	# Mid-Courtyard Sanctuary Brazier & Flanking Monoliths (z=-82)
-	_place_rock_prop(parent, cover_rock, Vector3(-14.0, 0.0, -82.0), 4.8, 1.1, 65.0, true, rock_tint)
-	_place_rock_prop(parent, cover_rock, Vector3(14.0, 0.0, -82.0), 4.8, 1.1, 215.0, true, rock_tint)
-	_make_brazier(parent, Vector3(0.0, 0.0, -82.0), wall_mat, lcol)
+	# Mid-Courtyard Sanctuary Brazier & Flanking Monoliths on Tier 2 (z=-82)
+	_place_rock_prop(parent, cover_rock, Vector3(-14.0, t2, -82.0), 4.8, 1.1, 65.0, true, rock_tint)
+	_place_rock_prop(parent, cover_rock, Vector3(14.0, t2, -82.0), 4.8, 1.1, 215.0, true, rock_tint)
+	_make_brazier(parent, Vector3(0.0, t2, -82.0), wall_mat, lcol)
 
-	# 6. Lantern-Lined Grand Processional Avenue stretching 200m to the Boss Sanctum
-	for lz in [18.0, -6.0, -48.0, -76.0, -100.0, -132.0, -162.0, -186.0]:
-		for s in [-1.0, 1.0]:
-			var with_l := (int(absf(lz)) % 3 == 0)
-			_make_lantern_post(parent, Vector3(s * 16.0, 0.0, lz), wood_mat, lcol, with_l)
+	# 6. Lantern-Lined Grand Processional Avenue climbing all 3 tiers to the Upper Boss Sanctum
+	for lz_val in [18.0, -6.0, -58.0, -80.0, -102.0, -138.0, -162.0, -186.0]:
+		var lz: float = float(lz_val)
+		var ly: float = tier_y(lz)
+		for s_val in [-1.0, 1.0]:
+			var s: float = float(s_val)
+			var with_l: bool = (not is_day) and (int(absf(lz)) % 3 == 0)
+			_make_lantern_post(parent, Vector3(s * 16.0, ly, lz), wood_mat, lcol, with_l)
 
-	# 7. Sculpted Multi-Tier Illuminated Pagodas across the massive stronghold
-	_make_pagoda(parent, Vector3(-68.0, 0.0, -45.0), 2, 11.0, roof_mat, wood_mat, wall_mat, window_mat, 18.0)
-	_make_pagoda(parent, Vector3(68.0, 0.0, -45.0), 2, 11.0, roof_mat, wood_mat, wall_mat, window_mat, -18.0)
-	_make_pagoda(parent, Vector3(-66.0, 0.0, -135.0), 2, 12.0, roof_mat, wood_mat, wall_mat, window_mat, 28.0)
-	_make_pagoda(parent, Vector3(66.0, 0.0, -135.0), 2, 12.0, roof_mat, wood_mat, wall_mat, window_mat, -28.0)
-	# Grand 3-Tier Imperial Boss Sanctum Pagoda overlooking the Boss Dais at z=-200
-	_make_pagoda(parent, Vector3(0.0, 1.6, -200.0), 3, 18.5, roof_mat, wood_mat, wall_mat, window_mat, 0.0)
-	_solid_box(parent, Vector3(0.0, 0.5, -188.0), Vector3(32.0, 1.0, 12.0), floor_mat)
-	_make_brazier(parent, Vector3(-13.5, 1.0, -183.0), wall_mat, lcol)
-	_make_brazier(parent, Vector3(13.5, 1.0, -183.0), wall_mat, lcol)
+	# 7. Sculpted Multi-Tier Illuminated Pagodas perched across the 3 terraces
+	_make_pagoda(parent, Vector3(-68.0, t2, -58.0), 2, 11.0, roof_mat, wood_mat, wall_mat, window_mat, 18.0)
+	_make_pagoda(parent, Vector3(68.0, t2, -58.0), 2, 11.0, roof_mat, wood_mat, wall_mat, window_mat, -18.0)
+	_make_pagoda(parent, Vector3(-66.0, t3, -142.0), 2, 12.0, roof_mat, wood_mat, wall_mat, window_mat, 28.0)
+	_make_pagoda(parent, Vector3(66.0, t3, -142.0), 2, 12.0, roof_mat, wood_mat, wall_mat, window_mat, -28.0)
+	# Grand 3-Tier Imperial Boss Sanctum Pagoda overlooking the Upper Boss Dais at z=-200
+	_make_pagoda(parent, Vector3(0.0, t3 + 1.6, -200.0), 3, 18.5, roof_mat, wood_mat, wall_mat, window_mat, 0.0)
+	_solid_box(parent, Vector3(0.0, t3 + 0.5, -188.0), Vector3(32.0, 1.0, 12.0), floor_mat)
+	_make_brazier(parent, Vector3(-13.5, t3 + 1.0, -183.0), wall_mat, lcol)
+	_make_brazier(parent, Vector3(13.5, t3 + 1.0, -183.0), wall_mat, lcol)
 
-	# 8. Gnarled East Asian Trees across the grounds
+	# 8. Gnarled East Asian Trees across all 3 elevations
 	for tp in [
 		Vector3(-42.0, 0.0, 12.0), Vector3(44.0, 0.0, 10.0),
 		Vector3(-56.0, 0.0, -18.0), Vector3(56.0, 0.0, -20.0),
-		Vector3(-54.0, 0.0, -88.0), Vector3(54.0, 0.0, -90.0),
-		Vector3(-48.0, 0.0, -162.0), Vector3(48.0, 0.0, -164.0),
+		Vector3(-54.0, t2, -88.0), Vector3(54.0, t2, -90.0),
+		Vector3(-48.0, t3, -162.0), Vector3(48.0, t3, -164.0),
 	]:
 		_make_tree(parent, tp, foliage_col, randf_range(1.15, 1.65))
 
