@@ -145,13 +145,14 @@ func _retarget_anim_tracks(a: Animation) -> void:
 		a.track_set_path(ti, NodePath(skel_name + ":" + sub))
 
 
+static var _extra_anim_cache := {}
+
 func _load_extra_anims() -> void:
 	if anim == null:
 		return
-	var lib: AnimationLibrary = anim.get_animation_library("")
-	if lib == null:
-		lib = AnimationLibrary.new()
-		anim.add_animation_library("", lib)
+	# Duplicate the default AnimationLibrary so mutating it NEVER corrupts shared C++ AnimationMixer caches across fighters!
+	var orig_lib: AnimationLibrary = anim.get_animation_library("")
+	var lib: AnimationLibrary = orig_lib.duplicate(false) as AnimationLibrary if orig_lib != null else AnimationLibrary.new()
 	var extras := [
 		["flyingDodge", ["res://assets/models/anims/flyingDodge.res", "res://assets/models/FlyingDodge.fbx"]],
 		["punch2", ["res://assets/models/anims/punch2.res", "res://assets/models/punch2.fbx"]],
@@ -159,40 +160,53 @@ func _load_extra_anims() -> void:
 		["flyingKick", ["res://assets/models/anims/flyingKick.res", "res://assets/models/FlyingKick.fbx", "res://assets/models/flyingKick.fbx", "res://assets/models/SpinningKick.fbx"]],
 		["water1", ["res://assets/models/anims/water1.res", "res://assets/models/water1.fbx"]],
 		["water2", ["res://assets/models/anims/water2.res", "res://assets/models/water2.fbx"]],
+		["flyingLeg", ["res://assets/models/anims/flyingLeg.res", "res://assets/models/FlyingLeg.fbx"]],
+		["roundhouseKick", ["res://assets/models/anims/roundhouseKick.res", "res://assets/models/Roundhouse Kick.fbx"]],
+		["legSweep", ["res://assets/models/anims/legSweep.res", "res://assets/models/Leg Sweep.fbx"]],
+		["runningKick", ["res://assets/models/anims/runningKick.res", "res://assets/models/runningKick.fbx"]],
+		["twoHands", ["res://assets/models/anims/twoHands.res", "res://assets/models/TwoHands.fbx"]],
+		["waterIdle", ["res://assets/models/anims/waterIdle.res", "res://assets/models/waterIdle.fbx"]],
 	]
 	for item in extras:
 		var clip_name: String = str(item[0])
 		if lib.has_animation(clip_name):
 			continue
-		var paths: Array = item[1]
-		for p in paths:
-			var path_str: String = str(p)
-			if not ResourceLoader.exists(path_str):
-				continue
-			var res: Resource = load(path_str)
-			if res is Animation:
-				var a := (res as Animation).duplicate() as Animation
-				a.loop_mode = Animation.LOOP_NONE
-				_retarget_anim_tracks(a)
-				lib.add_animation(clip_name, a)
-				break
-			elif res is PackedScene:
-				var inst := (res as PackedScene).instantiate()
-				var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-				if ap != null:
-					for an in ap.get_animation_list():
-						if String(an) == "RESET":
-							continue
-						var src_a := ap.get_animation(an)
-						if src_a != null:
-							var dup := src_a.duplicate() as Animation
-							dup.loop_mode = Animation.LOOP_NONE
-							_retarget_anim_tracks(dup)
-							lib.add_animation(clip_name, dup)
-							break
-				inst.free()
-				if lib.has_animation(clip_name):
+		if not _extra_anim_cache.has(clip_name):
+			var found: Animation = null
+			var paths: Array = item[1]
+			for p in paths:
+				var path_str: String = str(p)
+				if not ResourceLoader.exists(path_str):
+					continue
+				var res: Resource = load(path_str)
+				if res is Animation:
+					found = (res as Animation).duplicate() as Animation
 					break
+				elif res is PackedScene:
+					var inst := (res as PackedScene).instantiate()
+					var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+					if ap != null:
+						for an in ap.get_animation_list():
+							if String(an) == "RESET":
+								continue
+							var src_a := ap.get_animation(an)
+							if src_a != null:
+								found = src_a.duplicate() as Animation
+								break
+					inst.free()
+					if found != null:
+						break
+			_extra_anim_cache[clip_name] = found
+		var cached: Animation = _extra_anim_cache.get(clip_name, null) as Animation
+		if cached != null:
+			var dup := cached.duplicate() as Animation
+			dup.loop_mode = Animation.LOOP_NONE
+			_retarget_anim_tracks(dup)
+			lib.add_animation(clip_name, dup)
+	anim.stop()
+	if anim.has_animation_library(""):
+		anim.remove_animation_library("")
+	anim.add_animation_library("", lib)
 	anim.clear_caches()
 
 

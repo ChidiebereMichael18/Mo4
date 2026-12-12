@@ -1188,24 +1188,24 @@ static func set_water_column_height(holder: Node3D, h: float) -> void:
 
 
 static func water_surf() -> Node3D:
-	# Korra's curling tidal crest wave + white-foam wake beneath your feet while surfing (Shift)
+	# Desna & Eska style high-speed water/frost surfing: sleek V-wake wave trough + flaring side splash crests + spray mist!
 	var holder := Node3D.new()
-	var rmat := _water_ribbon_mat(4.4, false)
-	var cmat := _water_ribbon_mat(3.8, true)
+	var cmat := _water_ribbon_mat(5.2, true)
+	var rmat := _water_ribbon_mat(5.8, false)
 
-	# Curling ocean wave crest under the feet
+	# 1. Low, sleek glossy V-wake ocean cushion right beneath the boots
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 16
+	var segs := 14
 	for i in segs:
 		var u0 := float(i) / float(segs)
 		var u1 := float(i + 1) / float(segs)
-		var z0 := lerpf(1.45, -1.85, u0)
-		var z1 := lerpf(1.45, -1.85, u1)
-		var y0 := 0.26 * sin(u0 * PI) + (0.38 * pow(1.0 - u0, 2.2))
-		var y1 := 0.26 * sin(u1 * PI) + (0.38 * pow(1.0 - u1, 2.2))
-		var w0 := 0.68 * sin(pow(u0, 0.55) * PI) + 0.14
-		var w1 := 0.68 * sin(pow(u1, 0.55) * PI) + 0.14
+		var z0 := lerpf(1.25, -2.1, u0)
+		var z1 := lerpf(1.25, -2.1, u1)
+		var y0 := 0.14 + 0.18 * pow(1.0 - u0, 2.0)
+		var y1 := 0.14 + 0.18 * pow(1.0 - u1, 2.0)
+		var w0 := lerpf(0.28, 1.05, pow(u0, 0.7))
+		var w1 := lerpf(0.28, 1.05, pow(u1, 0.7))
 		st.set_uv(Vector2(u0, 0.0)); st.add_vertex(Vector3(-w0, y0, z0))
 		st.set_uv(Vector2(u0, 1.0)); st.add_vertex(Vector3(w0, y0, z0))
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(Vector3(w1, y1, z1))
@@ -1213,21 +1213,59 @@ static func water_surf() -> Node3D:
 		st.set_uv(Vector2(u1, 1.0)); st.add_vertex(Vector3(w1, y1, z1))
 		st.set_uv(Vector2(u1, 0.0)); st.add_vertex(Vector3(-w1, y1, z1))
 	st.generate_normals()
-	var wave := MeshInstance3D.new()
-	wave.mesh = st.commit()
-	wave.material_override = cmat
-	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(wave)
+	var wake := MeshInstance3D.new()
+	wake.mesh = st.commit()
+	wake.material_override = cmat
+	wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(wake)
 
-	# Twin sweeping side spray whips streaming backward off the wave
-	for s in [-1.0, 1.0]:
-		var whip := MeshInstance3D.new()
-		whip.mesh = _water_whip_mesh(2.5, 0.20, 16)
-		whip.material_override = rmat
-		whip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		whip.position = Vector3(s * 0.52, 0.22, -0.35)
-		whip.rotation_degrees = Vector3(8.0, s * 14.0, s * 28.0)
-		holder.add_child(whip)
+	# 2. Flaring left & right white-foamed splash crest fins kicking up around the ankles (Desna & Eska look!)
+	for s_val in [-1.0, 1.0]:
+		var s: float = float(s_val)
+		var fin_st := SurfaceTool.new()
+		fin_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 12:
+			var u0 := float(i) / 12.0
+			var u1 := float(i + 1) / 12.0
+			var z0 := lerpf(1.05, -2.05, u0)
+			var z1 := lerpf(1.05, -2.05, u1)
+			var x0: float = s * lerpf(0.24, 1.15, pow(u0, 0.75))
+			var x1: float = s * lerpf(0.24, 1.15, pow(u1, 0.75))
+			var h0 := 0.78 * sin(pow(u0, 0.7) * PI)
+			var h1 := 0.78 * sin(pow(u1, 0.7) * PI)
+			fin_st.set_uv(Vector2(u0, 0.0)); fin_st.add_vertex(Vector3(x0, 0.05, z0))
+			fin_st.set_uv(Vector2(u0, 1.0)); fin_st.add_vertex(Vector3(x0 + s * 0.22, 0.08 + h0, z0))
+			fin_st.set_uv(Vector2(u1, 1.0)); fin_st.add_vertex(Vector3(x1 + s * 0.22, 0.08 + h1, z1))
+			fin_st.set_uv(Vector2(u0, 0.0)); fin_st.add_vertex(Vector3(x0, 0.05, z0))
+			fin_st.set_uv(Vector2(u1, 1.0)); fin_st.add_vertex(Vector3(x1 + s * 0.22, 0.08 + h1, z1))
+			fin_st.set_uv(Vector2(u1, 0.0)); fin_st.add_vertex(Vector3(x1, 0.05, z1))
+		fin_st.generate_normals()
+		var fin := MeshInstance3D.new()
+		fin.mesh = fin_st.commit()
+		fin.material_override = rmat
+		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(fin)
+
+	# 3. Rooster-tail water & frost spray kicking up behind the boots
+	var spray := CPUParticles3D.new()
+	spray.amount = 24
+	spray.lifetime = 0.38
+	spray.local_coords = false
+	spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	spray.emission_box_extents = Vector3(0.45, 0.12, 0.25)
+	spray.direction = Vector3(0.0, 0.75, -1.0)
+	spray.spread = 38.0
+	spray.initial_velocity_min = 2.2
+	spray.initial_velocity_max = 4.6
+	spray.gravity = Vector3(0.0, -9.5, 0.0)
+	var drop := SphereMesh.new()
+	drop.radius = 0.055
+	drop.height = 0.11
+	drop.material = _unshaded()
+	spray.mesh = drop
+	spray.color = Color(0.86, 0.97, 1.0, 0.85)
+	spray.position = Vector3(0.0, 0.18, -0.45)
+	holder.add_child(spray)
 
 	return holder
 
@@ -1315,23 +1353,52 @@ static func _ice_mat() -> StandardMaterial3D:
 
 
 static func ice_block(target: Node3D, duration: float) -> void:
+	# Katara / Avatar jagged crystal ice prison — sharp glacier shards erupting around the body (NOT a plain box!)
 	if target == null or not target.is_inside_tree():
 		return
-	var m := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.6, 2.4, 1.6)
-	m.mesh = box
-	m.material_override = _ice_mat()
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.position = Vector3(0, 1.2, 0)
-	m.scale = Vector3.ONE * 0.25
-	target.add_child(m)
+	var holder := Node3D.new()
+	var imat := _ice_crystal_mat()
+
+	# 8 tall jagged crystalline ice shards encasing the fighter's body & shoulders while leaving the head/top spiky!
+	for i in 8:
+		var ang := TAU * float(i) / 8.0 + randf_range(-0.15, 0.15)
+		var r := randf_range(0.32, 0.56)
+		var h := randf_range(1.65, 2.45) if (i % 2 == 0) else randf_range(1.15, 1.75)
+		var shard := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = randf_range(0.28, 0.46)
+		cm.height = h
+		cm.radial_segments = 6
+		shard.mesh = cm
+		shard.material_override = imat
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard.position = Vector3(cos(ang) * r, h * 0.44, sin(ang) * r)
+		# Tilt slightly outward like a natural bursting crystal cluster
+		shard.rotation = Vector3(sin(ang) * 0.20, ang, -cos(ang) * 0.20)
+		holder.add_child(shard)
+
+	# Frozen jagged base disc locking the feet to the ground
+	var base := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.95
+	bm.bottom_radius = 1.15
+	bm.height = 0.18
+	bm.radial_segments = 10
+	base.mesh = bm
+	base.material_override = imat
+	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	base.position.y = 0.09
+	holder.add_child(base)
+
+	holder.scale = Vector3(1.0, 0.05, 1.0)
+	target.add_child(holder)
 	if target.has_node("/root/Audio"):
-		target.get_node("/root/Audio").call("sfx", "iceFreeze", target.global_position, -1.0, 0.05)
-	var tw := m.create_tween()
-	tw.tween_property(m, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(maxf(duration - 0.15, 0.1))
-	tw.tween_callback(_shatter_ice.bind(m))
+		target.get_node("/root/Audio").call("sfx", "iceFreeze", target.global_position, 0.0, 0.05)
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(maxf(duration - 0.14, 0.1))
+	tw.tween_callback(_shatter_ice.bind(holder))
 
 
 static func _shatter_ice(m: Node3D) -> void:
@@ -1849,76 +1916,148 @@ static func sky_strike(parent: Node, pos: Vector3, shooter: Node, dmg: float, ra
 			f.freeze(1.0, false)
 
 
-static func lightning_charge(model: Node3D, duration := 0.75) -> void:
+static func lightning_charge(model: Node3D, duration := 0.85) -> void:
+	# Azula / Ozai Avatar lightning generation: electric cyan-white hand ring + crackling outer blue/white arcs!
 	if model == null or not model.is_inside_tree():
 		return
 	var tree := model.get_tree()
 	var holder := Node3D.new()
 	model.add_child(holder)
+
+	# Glowing electric blue-white illumination on the bender
 	var light := OmniLight3D.new()
-	light.light_color = Color(0.45, 0.84, 1.0)
-	light.light_energy = 2.6
-	light.omni_range = 7.0
-	light.position = Vector3(0.0, 1.3, 0.3)
+	light.light_color = Color(0.28, 0.78, 1.0)
+	light.light_energy = 4.2
+	light.omni_range = 10.0
+	light.position = Vector3(0.0, 1.35, 0.45)
 	holder.add_child(light)
 
-	var ticks := int(duration / 0.075)
+	# Iconic circular energy charge ring swirling around the bender (like Azula's lightning generation!)
+	var ring_m := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.85
+	tor.outer_radius = 0.94
+	tor.rings = 24
+	tor.ring_segments = 10
+	ring_m.mesh = tor
+	ring_m.material_override = _bolt_mat(Color(0.45, 0.88, 1.0, 0.82))
+	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring_m.position = Vector3(0.0, 1.3, 0.25)
+	ring_m.rotation_degrees = Vector3(72.0, 0.0, 0.0)
+	holder.add_child(ring_m)
+	var rtw := ring_m.create_tween().set_loops()
+	rtw.tween_property(ring_m, "rotation:z", TAU, 0.45).as_relative()
+
+	# Crackling dual-layer electric arcs snapping rapidly around the hands & body
+	var ticks := maxi(int(duration / 0.065), 4)
 	for i in ticks:
-		tree.create_timer(float(i) * 0.075).timeout.connect(func():
+		var idx: int = i
+		tree.create_timer(float(idx) * 0.065).timeout.connect(func():
 			if not is_instance_valid(holder) or not holder.is_inside_tree():
 				return
-			for k in 2:
-				var a := Vector3(randf_range(-0.55, 0.55), randf_range(0.5, 1.7), randf_range(-0.35, 0.55))
-				var b := Vector3(randf_range(-0.65, 0.65), randf_range(0.6, 1.8), randf_range(-0.35, 0.65))
-				var mi := MeshInstance3D.new()
-				mi.material_override = _bolt_mat(Color(0.65, 0.90, 1.0, 0.95))
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.mesh = bolt_mesh(_bolt_points(a, b, 6, 0.16), 0.032)
-				holder.add_child(mi)
-				tree.create_timer(0.08).timeout.connect(mi.queue_free)
+			for k in 3:
+				var a := Vector3(randf_range(-0.9, 0.9), randf_range(0.35, 1.95), randf_range(-0.5, 0.7))
+				var b := Vector3(randf_range(-0.9, 0.9), randf_range(0.45, 2.05), randf_range(-0.5, 0.8))
+				var pts := _bolt_points(a, b, 7, 0.22)
+				# Electric cyan outer glow
+				var outer := MeshInstance3D.new()
+				outer.material_override = _bolt_mat(Color(0.18, 0.72, 1.0, 0.88))
+				outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				outer.mesh = bolt_mesh(pts, 0.055)
+				holder.add_child(outer)
+				# Blinding white inner core
+				var core := MeshInstance3D.new()
+				core.material_override = _bolt_mat(Color(1.0, 1.0, 1.0, 1.0))
+				core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				core.mesh = bolt_mesh(pts, 0.022)
+				holder.add_child(core)
+				tree.create_timer(0.07).timeout.connect(func():
+					if is_instance_valid(outer):
+						outer.queue_free()
+					if is_instance_valid(core):
+						core.queue_free()
+				)
 		)
 	tree.create_timer(duration + 0.08).timeout.connect(holder.queue_free)
 
 
+static func _dual_bolt(parent: Node, a: Vector3, b: Vector3, life := 0.14, outer_w := 0.24, core_w := 0.085, amp := 0.65, segs := 14) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var pts := _bolt_points(a, b, segs, amp)
+	var outer := MeshInstance3D.new()
+	outer.material_override = _bolt_mat(Color(0.16, 0.72, 1.0, 0.92))
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	outer.top_level = true
+	outer.mesh = bolt_mesh(pts, outer_w)
+	parent.add_child(outer)
+
+	var core := MeshInstance3D.new()
+	core.material_override = _bolt_mat(Color(1.0, 1.0, 1.0, 1.0))
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core.top_level = true
+	core.mesh = bolt_mesh(pts, core_w)
+	parent.add_child(core)
+
+	parent.get_tree().create_timer(life).timeout.connect(func():
+		if is_instance_valid(outer):
+			outer.queue_free()
+		if is_instance_valid(core):
+			core.queue_free()
+	)
+
+
 static func lightning_bolt(parent: Node, start: Vector3, end: Vector3, shooter: Node, damage := 32.0) -> void:
+	# Authentic Avatar Azula/Ozai Lightning: blazing white-core cyan-aura beam flickering 4x with spidering side forks!
 	if parent == null or not parent.is_inside_tree():
 		return
 	var tree := parent.get_tree()
-	# Flickering main bolt + twin branching arcs
-	arc(parent, start, end, 0.32, 0.075, 0.55)
-	for _f in 2:
-		var mid := start.lerp(end, randf_range(0.35, 0.75))
-		var fork_end := mid + Vector3(randf_range(-3.2, 3.2), randf_range(-1.4, 2.2), randf_range(-3.2, 3.2))
-		arc(parent, mid, fork_end, 0.22, 0.04, 0.32)
 
-	var light := OmniLight3D.new()
-	light.light_color = Color(0.65, 0.88, 1.0)
-	light.light_energy = 5.5
-	light.omni_range = 14.0
-	parent.add_child(light)
-	light.global_position = end
-	var tw := light.create_tween()
-	tw.tween_property(light, "light_energy", 0.0, 0.28)
-	tw.tween_callback(light.queue_free)
+	# 4 rapid re-jagging pulses over 0.36s so it feels like a roaring sustained Avatar lightning stream!
+	for pulse in 4:
+		var p_idx: int = pulse
+		tree.create_timer(float(p_idx) * 0.085).timeout.connect(func():
+			if not is_instance_valid(parent) or not parent.is_inside_tree():
+				return
+			_dual_bolt(parent, start, end, 0.11, 0.26, 0.095, 0.75, 16)
+			# 4 wild branching forks cracking outward along the main beam
+			for _f in 4:
+				var mid := start.lerp(end, randf_range(0.18, 0.85))
+				var fork_end := mid + Vector3(randf_range(-4.2, 4.2), randf_range(-1.8, 3.0), randf_range(-4.2, 4.2))
+				_dual_bolt(parent, mid, fork_end, 0.095, 0.10, 0.038, 0.42, 8)
+		)
+
+	# Intense blinding electric flash at launch & impact
+	for lp in [[start, 4.5, 12.0], [end, 8.5, 18.0]]:
+		var light := OmniLight3D.new()
+		light.light_color = Color(0.35, 0.82, 1.0)
+		light.light_energy = float(lp[1])
+		light.omni_range = float(lp[2])
+		parent.add_child(light)
+		light.global_position = lp[0]
+		var tw := light.create_tween()
+		tw.tween_property(light, "light_energy", 0.0, 0.38)
+		tw.tween_callback(light.queue_free)
 
 	_sparks(parent, end, true)
-	ring(parent, start, Color(0.75, 0.95, 1.0, 0.85), 2.4, 0.22)
-	explode(parent, end, 4.2, damage, 3, shooter, true)
+	ring(parent, start, Color(0.35, 0.88, 1.0, 0.92), 2.8, 0.26)
+	ring(parent, end, Color(0.55, 0.92, 1.0, 0.95), 4.6, 0.32)
+	explode(parent, end, 4.4, damage, 3, shooter, true)
 	# Shock enemies in impact radius & chain lightning to another nearby enemy!
 	var primary_hit: Node3D = null
 	for f in tree.get_nodes_in_group("fighters"):
 		if f == shooter or f.get("dead") or not Teams.is_enemy(shooter, f) or not (f is Node3D):
 			continue
-		if (f as Node3D).global_position.distance_to(end) <= 4.5:
+		if (f as Node3D).global_position.distance_to(end) <= 4.6:
 			primary_hit = f as Node3D
 			if f.has_method("freeze"):
-				f.freeze(1.0, false)
+				f.freeze(1.1, false)
 	if primary_hit != null:
-		chain_lightning(parent, primary_hit, shooter, damage * 0.5, 9.0)
+		chain_lightning(parent, primary_hit, shooter, damage * 0.5, 10.0)
 	hit_stop(tree, 0.06)
 
 	if shooter != null and shooter.has_node("/root/Audio"):
-		shooter.get_node("/root/Audio").call("sfx", "lightning", end, 0.0, 0.06, 2.2)
+		shooter.get_node("/root/Audio").call("sfx", "lightning", end, 1.0, 0.06, 2.2)
 
 
 # ---------- Metalbending (5th Element: Kuvira strips, spinning discs, steel barrage) ----------

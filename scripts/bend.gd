@@ -30,13 +30,14 @@ const COMBO := [
 
 # Element-specific light combos so each bending style feels distinct
 const ELEMENT_COMBOS := [
-	# AIR: fast, agile, straight punches, flowing arm sweeps (water2) & snappy spinning/flying kicks
+	# AIR: fast, agile — straight punch, flowing sweep (water2), roundhouseKick, original kick, uppercut & flyingKick!
 	[
-		{"clip": "punch2",     "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.0, "size": 1.0, "pat": "single", "speed": 1.20},
-		{"clip": "water2",     "start": 0.0,  "end": 99.0, "releases": [0.52], "release_frac": true, "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "fan3",   "speed": 1.28},
-		{"clip": "flyingKick", "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.2, "size": 1.15,"pat": "double", "speed": 1.45},
-		{"clip": "uppercut",   "start": 0.0,  "end": 0.52, "releases": [0.30],                       "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "single", "speed": 1.20},
-		{"clip": "flyingKick", "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.2, "pat": "ring",   "speed": 1.42},
+		{"clip": "punch2",         "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.0, "size": 1.0, "pat": "single", "speed": 1.20},
+		{"clip": "roundhouseKick", "start": 0.0,  "end": 99.0, "releases": [0.48], "release_frac": true, "from": "foot", "dmg": 1.2, "size": 1.12,"pat": "double", "speed": 1.25},
+		{"clip": "water2",         "start": 0.0,  "end": 99.0, "releases": [0.52], "release_frac": true, "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "fan3",   "speed": 1.28},
+		{"clip": "kick",           "start": 0.40, "end": 1.22, "releases": [0.78],                       "from": "foot", "dmg": 1.15,"size": 1.1, "pat": "single", "speed": 1.22},
+		{"clip": "uppercut",       "start": 0.0,  "end": 0.52, "releases": [0.30],                       "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "single", "speed": 1.20},
+		{"clip": "flyingKick",     "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.2, "pat": "ring",   "speed": 1.42},
 	],
 	# WATER: fluid arm-styled waterbending (water1 -> water2 -> punch2) — clean Water Stream & Ice Knife rhythm!
 	[
@@ -44,25 +45,26 @@ const ELEMENT_COMBOS := [
 		{"clip": "water2", "start": 0.0, "end": 99.0, "releases": [0.52], "release_frac": true, "from": "hand", "dmg": 1.15, "size": 1.05,"pat": "single", "speed": 1.25},
 		{"clip": "punch2", "start": 0.0, "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.20, "size": 1.05,"pat": "double", "speed": 1.22},
 	],
-	# EARTH: pure martial punches (punch2), kicks, flyingKick & uppercuts (NO water1/water2!)
+	# EARTH: pure martial punches (punch2), roundhouseKick, original kick, flyingKick & uppercuts (legSweep=Heavy, stomp=Special!)
 	[
-		{"clip": "punch2",     "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.15,"size": 1.05,"pat": "single", "speed": 1.10},
-		{"clip": "kick",       "start": 0.40, "end": 1.25, "releases": [0.80],                       "from": "foot", "dmg": 1.2, "size": 1.1, "pat": "double", "speed": 1.05},
-		{"clip": "uppercut",   "start": 0.0,  "end": 0.55, "releases": [0.32],                       "from": "hand", "dmg": 1.2, "size": 1.1, "pat": "single", "speed": 1.05},
-		{"clip": "attack",     "start": 0.60, "end": 2.25, "releases": [1.05, 1.80],                 "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "single", "speed": 1.08},
-		{"clip": "flyingKick", "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.18,"pat": "ring",   "speed": 1.42},
-		{"clip": "uppercut",   "start": 0.5,  "end": 1.0,  "releases": [0.80],                       "from": "hand", "dmg": 1.25,"size": 1.1, "pat": "fan3",   "speed": 1.05},
+		{"clip": "punch2",         "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.15,"size": 1.05,"pat": "single", "speed": 1.12},
+		{"clip": "roundhouseKick", "start": 0.0,  "end": 99.0, "releases": [0.48], "release_frac": true, "from": "foot", "dmg": 1.25,"size": 1.12,"pat": "double", "speed": 1.20},
+		{"clip": "uppercut",       "start": 0.0,  "end": 0.55, "releases": [0.32],                       "from": "hand", "dmg": 1.2, "size": 1.1, "pat": "single", "speed": 1.05},
+		{"clip": "kick",           "start": 0.40, "end": 1.25, "releases": [0.80],                       "from": "foot", "dmg": 1.2, "size": 1.1, "pat": "single", "speed": 1.10},
+		{"clip": "attack",         "start": 0.60, "end": 2.25, "releases": [1.05, 1.80],                 "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "single", "speed": 1.08},
+		{"clip": "flyingKick",     "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.18,"pat": "ring",   "speed": 1.42},
 	],
-	# FIRE: martial arts combinations — straight punch (punch2), sweeping arm flame (water2), flying flame kick, uppercut
+	# FIRE: full martial arts mix — punch2, roundhouseKick, water2 sweep, original kick, uppercut & flyingKick!
 	[
-		{"clip": "punch2",     "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.05,"size": 1.0, "pat": "single", "speed": 1.18},
-		{"clip": "water2",     "start": 0.0,  "end": 99.0, "releases": [0.52], "release_frac": true, "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "double", "speed": 1.25},
-		{"clip": "flyingKick", "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.25,"size": 1.1, "pat": "double", "speed": 1.45,
+		{"clip": "punch2",         "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.05,"size": 1.0, "pat": "single", "speed": 1.18},
+		{"clip": "roundhouseKick", "start": 0.0,  "end": 99.0, "releases": [0.48], "release_frac": true, "from": "foot", "dmg": 1.25,"size": 1.1, "pat": "double", "speed": 1.25,
+			"fire": {"kind": "spin", "pat": "single", "scale": 1.45, "speed": 25.0, "damage": 9.5, "knockback": 3.0}},
+		{"clip": "water2",         "start": 0.0,  "end": 99.0, "releases": [0.52], "release_frac": true, "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "double", "speed": 1.25},
+		{"clip": "kick",           "start": 0.40, "end": 1.22, "releases": [0.78],                       "from": "foot", "dmg": 1.2, "size": 1.08,"pat": "single", "speed": 1.22,
 			"fire": {"kind": "spin", "pat": "single", "scale": 1.5, "speed": 24.0, "damage": 9.5, "knockback": 3.2}},
-		{"clip": "uppercut",   "start": 0.0,  "end": 0.54, "releases": [0.30],                       "from": "hand", "dmg": 1.15,"size": 1.05,"pat": "fan3",   "speed": 1.16},
-		{"clip": "flyingKick", "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.15,"pat": "ring",   "speed": 1.42,
+		{"clip": "uppercut",       "start": 0.0,  "end": 0.54, "releases": [0.30],                       "from": "hand", "dmg": 1.15,"size": 1.05,"pat": "fan3",   "speed": 1.16},
+		{"clip": "flyingKick",     "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.15,"pat": "ring",   "speed": 1.42,
 			"fire": {"kind": "spin", "pat": "single", "scale": 1.8, "speed": 22.0, "damage": 10.5, "knockback": 3.6}},
-		{"clip": "uppercut",   "start": 0.5,  "end": 1.0,  "releases": [0.80],                       "from": "hand", "dmg": 1.25,"size": 1.1, "pat": "fan4",   "speed": 1.18},
 	],
 ]
 

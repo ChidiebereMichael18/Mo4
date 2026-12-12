@@ -92,6 +92,7 @@ var flow := 0.0                  # 0..100 Avatar Flow / Chi meter (press E at 10
 var combo_buffered := false      # buffers next click during an attack for snappy combos
 var down_t := 0.0                # failsafe timer so player can never stay stuck knocked down
 var _surf_spike_t := 0.0
+var skate_attack_t := 0.0        # keeps elemental skate/surf active while moving + pressing J
 var _hud_cd_slots: Array = []    # cooldown pills on HUD
 var _hud_el_pills: Array = []    # [1 Air | 2 Water | 3 Earth | 4 Fire] pills
 var _hud_hp_label: Label = null
@@ -123,7 +124,8 @@ var wall_cd := 0.0
 var light_cd := 0.0
 var heavy_cd := 0.0
 var air_shot_cd := 0.0
-var fire_special_idx := 0        # fire special cycles: 0 Lightning, 1 Stream, 2 Rocket
+var fire_special_idx := 0
+var water_special_idx := 0        # fire special cycles: 0 Lightning, 1 Stream, 2 Rocket
 var knock := Vector3.ZERO        # push from hits, fades out by itself
 var inv := 0.0                   # invulnerable time left (dodge)
 var dodge_cd := 0.0
@@ -231,12 +233,12 @@ func _retarget_anim_tracks(a: Animation, lock_root_xz := false) -> void:
 					a.track_set_key_value(ti, ki, Vector3(first_v.x, kv.y, first_v.z))
 
 
+static var _extra_anim_cache := {}
+
 func _load_extra_anims() -> void:
-	# Auto-register newly dropped Mixamo FBX clips into Anim's AnimationLibrary (no manual .res extraction needed!)
-	var lib: AnimationLibrary = anim.get_animation_library("")
-	if lib == null:
-		lib = AnimationLibrary.new()
-		anim.add_animation_library("", lib)
+	# Duplicate the default AnimationLibrary so mutating it NEVER corrupts shared C++ AnimationMixer caches across fighters!
+	var orig_lib: AnimationLibrary = anim.get_animation_library("")
+	var lib: AnimationLibrary = orig_lib.duplicate(false) as AnimationLibrary if orig_lib != null else AnimationLibrary.new()
 	var extras := [
 		["surf", ["res://assets/models/anims/surf.res", "res://assets/models/Skateboarding.fbx"], Animation.LOOP_LINEAR],
 		["floating", ["res://assets/models/anims/floating.res", "res://assets/models/Floating.fbx"], Animation.LOOP_LINEAR],
@@ -246,43 +248,55 @@ func _load_extra_anims() -> void:
 		["flyingKick", ["res://assets/models/anims/flyingKick.res", "res://assets/models/FlyingKick.fbx", "res://assets/models/flyingKick.fbx", "res://assets/models/SpinningKick.fbx"], Animation.LOOP_NONE],
 		["water1", ["res://assets/models/anims/water1.res", "res://assets/models/water1.fbx"], Animation.LOOP_NONE],
 		["water2", ["res://assets/models/anims/water2.res", "res://assets/models/water2.fbx"], Animation.LOOP_NONE],
+		["flyingLeg", ["res://assets/models/anims/flyingLeg.res", "res://assets/models/FlyingLeg.fbx"], Animation.LOOP_NONE],
+		["roundhouseKick", ["res://assets/models/anims/roundhouseKick.res", "res://assets/models/Roundhouse Kick.fbx"], Animation.LOOP_NONE],
+		["legSweep", ["res://assets/models/anims/legSweep.res", "res://assets/models/Leg Sweep.fbx"], Animation.LOOP_NONE],
+		["runningKick", ["res://assets/models/anims/runningKick.res", "res://assets/models/runningKick.fbx"], Animation.LOOP_NONE],
+		["twoHands", ["res://assets/models/anims/twoHands.res", "res://assets/models/TwoHands.fbx"], Animation.LOOP_NONE],
+		["waterIdle", ["res://assets/models/anims/waterIdle.res", "res://assets/models/waterIdle.fbx"], Animation.LOOP_LINEAR],
 	]
 	for item in extras:
 		var clip_name: String = str(item[0])
 		if lib.has_animation(clip_name):
 			continue
-		var paths: Array = item[1]
 		var loop_m: Animation.LoopMode = item[2]
-		for p in paths:
-			var path_str: String = str(p)
-			if not ResourceLoader.exists(path_str):
-				continue
-			var res: Resource = load(path_str)
-			var lock_xz := (clip_name in ["flyingDodge", "flyingKick", "stomp", "punch2", "water1", "water2"])
-			if res is Animation:
-				var a := (res as Animation).duplicate() as Animation
-				a.loop_mode = loop_m
-				_retarget_anim_tracks(a, lock_xz)
-				lib.add_animation(clip_name, a)
-				break
-			elif res is PackedScene:
-				var inst := (res as PackedScene).instantiate()
-				var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-				if ap != null:
-					for an in ap.get_animation_list():
-						if String(an) == "RESET":
-							continue
-						var src_a := ap.get_animation(an)
-						if src_a != null:
-							var dup := src_a.duplicate() as Animation
-							dup.loop_mode = loop_m
-							_retarget_anim_tracks(dup, lock_xz)
-							lib.add_animation(clip_name, dup)
-							print("EXTRA ANIM: ", clip_name, " len=", snappedf(dup.length, 0.01), "s tracks=", dup.get_track_count())
-							break
-				inst.free()
-				if lib.has_animation(clip_name):
+		var lock_xz := (clip_name in ["flyingDodge", "flyingKick", "stomp", "punch2", "water1", "water2", "flyingLeg", "roundhouseKick", "legSweep", "runningKick", "twoHands", "waterIdle"])
+		if not _extra_anim_cache.has(clip_name):
+			var found: Animation = null
+			var paths: Array = item[1]
+			for p in paths:
+				var path_str: String = str(p)
+				if not ResourceLoader.exists(path_str):
+					continue
+				var res: Resource = load(path_str)
+				if res is Animation:
+					found = (res as Animation).duplicate() as Animation
 					break
+				elif res is PackedScene:
+					var inst := (res as PackedScene).instantiate()
+					var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+					if ap != null:
+						for an in ap.get_animation_list():
+							if String(an) == "RESET":
+								continue
+							var src_a := ap.get_animation(an)
+							if src_a != null:
+								found = src_a.duplicate() as Animation
+								break
+					inst.free()
+					if found != null:
+						break
+			_extra_anim_cache[clip_name] = found
+		var cached: Animation = _extra_anim_cache.get(clip_name, null) as Animation
+		if cached != null:
+			var dup := cached.duplicate() as Animation
+			dup.loop_mode = loop_m
+			_retarget_anim_tracks(dup, lock_xz)
+			lib.add_animation(clip_name, dup)
+	anim.stop()
+	if anim.has_animation_library(""):
+		anim.remove_animation_library("")
+	anim.add_animation_library("", lib)
 	anim.clear_caches()
 
 
@@ -1006,8 +1020,9 @@ func _move(delta: float) -> void:
 		accel = 14.0
 	elif _lifted():
 		spd = speed * 0.85
-	elif busy and element != AIR:
-		spd = speed * 0.72   # Airbenders move at 100% full speed while attacking!
+	elif busy:
+		spd = 0.0 if is_on_floor() else speed * 0.45   # plant feet solidly during attacks — zero sideways foot-sliding!
+		accel = 28.0
 	velocity.x = move_toward(velocity.x, dir.x * spd, accel * delta)
 	velocity.z = move_toward(velocity.z, dir.z * spd, accel * delta)
 
@@ -1137,16 +1152,19 @@ func _free_lift_fx() -> void:
 	tw.tween_callback(n.queue_free)
 
 
-# ---------- Slide on your element (hold Shift while moving) ----------
+# ---------- Slide on your element (hold Shift while moving, OR move + press J!) ----------
 func _handle_slide() -> void:
+	var dt := get_physics_process_delta_time()
+	skate_attack_t = maxf(0.0, skate_attack_t - dt)
 	var moving := Input.get_vector("left", "right", "forward", "back").length() > 0.1
 	var shift := Input.is_physical_key_pressed(KEY_SHIFT)
-	if shift and moving and is_on_floor() and not busy and not guarding and not down and not _lifted() and not gliding:
+	var want_surf := shift or skate_attack_t > 0.0
+	if want_surf and moving and is_on_floor() and not busy and not guarding and not down and not _lifted() and not gliding:
 		_start_glide()
-	if gliding and (not shift or not moving or not is_on_floor() or down):
+	if gliding and (not want_surf or not moving or not is_on_floor() or down):
 		_stop_glide()
 	if gliding and element == EARTH:
-		_surf_spike_t -= get_physics_process_delta_time()
+		_surf_spike_t -= dt
 		if _surf_spike_t <= 0.0:
 			_surf_spike_t = 0.075
 			Fx.earth_surf_spike(get_parent(), global_position)
@@ -1169,7 +1187,7 @@ func _start_glide() -> void:
 		WATER:
 			var ws := Fx.water_surf()
 			model.add_child(ws)
-			ride_lift = 0.35
+			ride_lift = 0.16
 			slide_fx = ws
 		EARTH:
 			var scene := _earth_rock_scene()
@@ -1188,6 +1206,7 @@ func _start_glide() -> void:
 
 func _stop_glide() -> void:
 	gliding = false
+	skate_attack_t = 0.0
 	ride_lift = 0.0
 	if is_instance_valid(slide_fx):
 		slide_fx.queue_free()
@@ -1383,18 +1402,63 @@ func _light_steps() -> Array:
 
 
 func _attack() -> void:
-	if dead or down or guarding or gliding or flip_busy or landing_busy or frozen > 0.0 or element_scenes.is_empty():
+	if dead or down or guarding or flip_busy or landing_busy or frozen > 0.0 or element_scenes.is_empty():
 		return
 	if flipping:
 		_air_shot()
+		return
+	# Already surfing on Shift: fire smoothly while staying on your elemental surf!
+	if gliding:
+		if light_cd <= 0.0:
+			_surf_shot()
 		return
 	if busy or light_cd > 0.0:
 		if in_combo:
 			combo_buffered = true
 		return
+	# Moving / running + J: unleash FlyingLeg or RunningKick dynamically on the move!
+	var moving := Input.get_vector("left", "right", "forward", "back").length() > 0.1
+	if moving and is_on_floor() and not _lifted():
+		var run_clips: Array = []
+		if anim.has_animation("runningKick"):
+			run_clips.append("runningKick")
+		if anim.has_animation("flyingLeg"):
+			run_clips.append("flyingLeg")
+		if not run_clips.is_empty():
+			_run_attack_kick(str(run_clips[randi() % run_clips.size()]))
+			return
 	if Time.get_ticks_msec() - last_step_end_ms > combo_reset * 1000.0:
 		combo_index = randi() % maxi(_light_steps().size(), 1)
 	_combo_step()
+
+
+func _run_attack_kick(clip_name: String) -> void:
+	var aim := _aim_direction()
+	var aim_flat := Vector3(aim.x, 0.0, aim.z)
+	aim_flat = aim_flat.normalized() if aim_flat.length() > 0.05 else _facing()
+	model.rotation.y = atan2(aim_flat.x, aim_flat.z)
+	step_variant = combo_index % Bend.VARIANTS[element].size()
+	combo_index += 1
+	var c_len := anim.get_animation(clip_name).length
+	var skip_s := minf(0.20, c_len * 0.16)
+	var rel_t := clampf(c_len * 0.50, skip_s + 0.08, c_len - 0.05)
+	# Crisp forward lunge directly along the kick direction — no sideways sliding!
+	dodge_vec = aim_flat * 7.5
+	dodge_t = 0.24
+	var step := {"clip": clip_name, "from": "foot", "dmg": 1.2, "size": 1.12, "pat": "single"}
+	if element == FIRE:
+		step["fire"] = {"kind": "spin", "pat": "single", "scale": 1.5, "speed": 25.0, "damage": 9.5, "knockback": 3.2}
+	await _run_move(clip_name, skip_s, c_len, [[rel_t, _step_hit.bind(step, true)]], 1.42)
+	last_step_end_ms = Time.get_ticks_msec()
+
+
+func _surf_shot() -> void:
+	var origin := hand.global_position if hand != null else _chest_pos()
+	var aim := _smart_aim(origin)
+	step_variant = combo_index % Bend.VARIANTS[element].size()
+	combo_index += 1
+	_shoot(aim, origin, 1.0, 1.0, step_variant)
+	light_cd = maxf(light_cooldown, 0.24)
 
 
 func _air_shot() -> void:
@@ -1466,6 +1530,10 @@ func _heavy() -> void:
 	light_cd = maxf(light_cd, 0.8)
 	var aim := _aim_direction()
 	model.rotation.y = atan2(aim.x, aim.z)
+	if element == EARTH and anim.has_animation("legSweep"):
+		var ls_len := anim.get_animation("legSweep").length
+		_run_move("legSweep", 0.0, ls_len, [[ls_len * 0.48, _heavy_hit]], 1.25)
+		return
 	if element == WATER:
 		var wc := _clip(["water2", "water1", "waterBend"])
 		if wc == "water2" or wc == "water1":
@@ -1646,10 +1714,22 @@ func _special() -> void:
 	match element:
 		AIR:
 			special_cd = 7.0
-			_run_move("cast2", cast_start, cast_end, [[volley_time, _air_tornado]])
+			if anim.has_animation("twoHands"):
+				var th_len := anim.get_animation("twoHands").length
+				_run_move("twoHands", 0.0, th_len, [[th_len * 0.52, _air_tornado]], 1.25)
+			else:
+				_run_move("cast2", cast_start, cast_end, [[volley_time, _air_tornado]])
 		WATER:
-			special_cd = 8.0
-			_water_move(_water_freeze)
+			special_cd = 7.5
+			var wmode := water_special_idx % 2
+			water_special_idx += 1
+			if wmode == 0:
+				_water_ring_barrage()
+			elif anim.has_animation("twoHands"):
+				var th_len := anim.get_animation("twoHands").length
+				_run_move("twoHands", 0.0, th_len, [[th_len * 0.52, _water_freeze]], 1.25)
+			else:
+				_water_move(_water_freeze)
 		EARTH:
 			special_cd = 8.0
 			_earth_stone_crush()
@@ -1690,9 +1770,15 @@ func _fire_lightning_direct() -> void:
 
 
 func _cast_lightning() -> void:
-	Fx.lightning_charge(model, maxf(volley_time - cast_start, 0.5))
-	_show_toast("LIGHTNING!", Color(0.55, 0.90, 1.0))
-	_run_move("cast2", cast_start, cast_end, [[volley_time, _fire_lightning_strike]], 1.15)
+	_show_toast("LIGHTNING!", Color(0.45, 0.90, 1.0))
+	if anim.has_animation("twoHands"):
+		var th_len := anim.get_animation("twoHands").length
+		var rel_t := th_len * 0.52
+		Fx.lightning_charge(model, maxf(rel_t / 1.2, 0.5))
+		_run_move("twoHands", 0.0, th_len, [[rel_t, _fire_lightning_strike]], 1.2)
+	else:
+		Fx.lightning_charge(model, maxf(volley_time - cast_start, 0.5))
+		_run_move("cast2", cast_start, cast_end, [[volley_time, _fire_lightning_strike]], 1.15)
 
 
 func _fire_lightning_strike() -> void:
@@ -1731,6 +1817,70 @@ func _air_tornado() -> void:
 		"duration": 3.5, "radius": 2.8, "height": 5.5, "tick_damage": 8.0,
 		"pull": 4.5, "lift": 4.0, "move_dir": aim, "move_speed": 5.0, "knockdown_end": true}, vis)
 	add_shake(0.12)
+
+
+# Water Special 1 (K): Katara-style rotating Water Ring around your hands -> rapid Ice-Knife Barrage until the water runs out!
+func _water_ring_barrage() -> void:
+	if get_parent() == null or not is_inside_tree():
+		return
+	_show_toast("ICE KNIFE BARRAGE!", Color(0.45, 0.90, 1.0))
+	move_id += 1
+	var my := move_id
+	busy = true
+	in_move = true
+	flipping = false
+	jumping = false
+
+	var clip := _clip(["waterIdle", "waterBend", "idle"])
+	if clip != "":
+		var a := anim.get_animation(clip)
+		a.loop_mode = Animation.LOOP_LINEAR
+		current_anim = clip
+		anim.speed_scale = 1.0
+		anim.play(clip, 0.08, 1.2)
+
+	# Summon the rotating ocean-blue water ring around the bender's hands/body
+	var ring_vfx: Node3D = Fx.water_float(model, 0.30)
+	if has_node("/root/Audio"):
+		get_node("/root/Audio").call("sfx", "water", global_position, 0.5, 0.05, 1.6)
+	Fx.ring(get_parent(), global_position + Vector3(0.0, 0.1, 0.0), Color(0.18, 0.72, 1.0, 0.78), 2.8, 0.35)
+
+	await get_tree().create_timer(0.32).timeout
+	if dead or down or frozen > 0.0 or move_id != my:
+		if is_instance_valid(ring_vfx):
+			ring_vfx.queue_free()
+		return
+
+	# Fire 10 razor-sharp Ice Knives peeling off the rotating water ring, shrinking the ring until the water is gone!
+	var shots := 10
+	for i in shots:
+		if dead or down or frozen > 0.0 or move_id != my or not is_inside_tree():
+			break
+		var aim_dir := _aim_direction()
+		model.rotation.y = atan2(aim_dir.x, aim_dir.z)
+		var ang := TAU * float(i) / float(shots)
+		var spawn_pt := global_position + Vector3(cos(ang) * 0.95, 1.35 + sin(ang * 2.0) * 0.18, sin(ang) * 0.95)
+		var shot_aim := _smart_aim(spawn_pt)
+		var is_last := (i == shots - 1)
+		Bend.spawn(self, element_scenes[WATER], WATER, shot_aim, spawn_pt, floor_y, false,
+			1.45 if is_last else 0.9, 1.45 if is_last else 1.05, 1,
+			{"kind": "ice", "speed": 44.0, "damage": 12.0 if is_last else 7.5, "knockdown": is_last}, _nearest_enemy())
+		add_shake(0.06)
+
+		# Shrink the rotating water ring as each ice knife consumes the water!
+		if is_instance_valid(ring_vfx):
+			var remain := maxf(1.0 - float(i + 1) / float(shots), 0.08)
+			var tw := ring_vfx.create_tween()
+			tw.tween_property(ring_vfx, "scale", Vector3.ONE * remain, 0.11)
+
+		await get_tree().create_timer(0.14).timeout
+
+	if is_instance_valid(ring_vfx):
+		ring_vfx.queue_free()
+	if move_id == my and not dead:
+		in_move = false
+		busy = false
+		current_anim = ""
 
 
 func _water_freeze() -> void:
