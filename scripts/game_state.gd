@@ -3,12 +3,13 @@ extends Node
 const MENU_PATH := "res://scenes/main_menu.tscn"
 const FIGHTER_PATH := "res://scenes/fighter.tscn"
 const STORY_PATH := "res://scenes/story_world.tscn"
+const DOJO_PATH := "res://scenes/dojo.tscn"
 const ROUNDS_TO_WIN := 2
 
 # Edit these to your real arena files. Arenas whose file doesn't exist are hidden from the menu.
 const ARENAS := [
 	{"name": "Spirit Sanctuary", "path": "res://scenes/spirit_arena.tscn"},
-	{"name": "Temple Stage",     "path": "res://scenes/arena3.tscn"},
+	{"name": "Grand Dojo Hall",  "path": "res://scenes/dojo_arena.tscn"},
 ]
 
 const CHARACTERS := [

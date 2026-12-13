@@ -98,6 +98,9 @@ var post_pos := Vector3.ZERO
 var reposition_t := 0.0    # forces realistic running/flanking/dodging between bursts instead of spamming!
 var recent_hits := 0       # tracks consecutive hits taken so AI breaks out of combos with a dodge/shield!
 var recent_hits_t := 0.0
+var _idle_swap_t := 0.0
+var _idle_idx := 0
+var training_passive := false  # true in Training Dojo when sparring is OFF (stands & absorbs combos!)
 
 
 func _ready() -> void:
@@ -185,7 +188,20 @@ func apply_character_model(path: String) -> void:
 		anim.play("idle")
 
 
-func _retarget_anim_tracks(a: Animation) -> void:
+func _get_ref_hips_y() -> float:
+	for ref_name in ["idle", "run"]:
+		if anim != null and anim.has_animation(ref_name):
+			var ra := anim.get_animation(ref_name)
+			for ti in ra.get_track_count():
+				if ra.track_get_type(ti) == Animation.TYPE_POSITION_3D:
+					var sub := String(ra.track_get_path(ti).get_concatenated_subnames()).to_lower()
+					if sub.ends_with("hips") and ra.track_get_key_count(ti) > 0:
+						var v: Vector3 = ra.track_get_key_value(ti, 0)
+						return v.y
+	return 0.90
+
+
+func _retarget_anim_tracks(a: Animation, lock_root_xz := false, ref_hips_y := -1.0) -> void:
 	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	var skel_name := String(skel.name) if skel != null else "Skeleton3D"
 	for ti in a.get_track_count():
@@ -198,6 +214,17 @@ func _retarget_anim_tracks(a: Animation) -> void:
 			if skel.find_bone(alt) != -1:
 				sub = alt
 		a.track_set_path(ti, NodePath(skel_name + ":" + sub))
+		if a.track_get_type(ti) == Animation.TYPE_POSITION_3D and sub.to_lower().ends_with("hips"):
+			var kcount := a.track_get_key_count(ti)
+			if kcount > 0:
+				var first_v: Vector3 = a.track_get_key_value(ti, 0)
+				var y_shift := (ref_hips_y - first_v.y) if ref_hips_y > 0.0 else 0.0
+				for ki in kcount:
+					var kv: Vector3 = a.track_get_key_value(ti, ki)
+					var nx := first_v.x if lock_root_xz else kv.x
+					var nz := first_v.z if lock_root_xz else kv.z
+					var ny := maxf(kv.y + y_shift, 0.35)
+					a.track_set_key_value(ti, ki, Vector3(nx, ny, nz))
 
 
 static var _extra_anim_cache := {}
@@ -221,7 +248,12 @@ func _load_extra_anims() -> void:
 		["runningKick", ["res://assets/models/anims/runningKick.res", "res://assets/models/runningKick.fbx"]],
 		["twoHands", ["res://assets/models/anims/twoHands.res", "res://assets/models/TwoHands.fbx"]],
 		["waterIdle", ["res://assets/models/anims/waterIdle.res", "res://assets/models/waterIdle.fbx"]],
+		["earthFreeze", ["res://assets/models/anims/earthFreeze.res", "res://assets/models/EarthFreeze.fbx"]],
+		["earthTrail", ["res://assets/models/anims/earthTrail.res", "res://assets/models/EarthTrail.fbx"]],
+		["fightIdle1", ["res://assets/models/anims/fightIdle1.res", "res://assets/models/FightIdle1.fbx"]],
+		["fightIdle2", ["res://assets/models/anims/fightIdle2.res", "res://assets/models/FightIdle2.fbx"]],
 	]
+	var ref_y := _get_ref_hips_y()
 	for item in extras:
 		var clip_name: String = str(item[0])
 		if lib.has_animation(clip_name):
@@ -255,8 +287,8 @@ func _load_extra_anims() -> void:
 		var cached: Animation = _extra_anim_cache.get(clip_name, null) as Animation
 		if cached != null:
 			var dup := cached.duplicate() as Animation
-			dup.loop_mode = Animation.LOOP_NONE
-			_retarget_anim_tracks(dup)
+			dup.loop_mode = Animation.LOOP_LINEAR if (clip_name in ["fightIdle1", "fightIdle2", "waterIdle"]) else Animation.LOOP_NONE
+			_retarget_anim_tracks(dup, true, ref_y)
 			lib.add_animation(clip_name, dup)
 	anim.stop()
 	if anim.has_animation_library(""):
@@ -491,6 +523,15 @@ func _physics_process(delta: float) -> void:
 	if strafe_t <= 0.0:
 		strafe_t = randf_range(1.2, 2.8)
 		strafe_dir = 1.0 if randf() < 0.5 else -1.0
+
+	# Training Dojo passive mode: stands guard and lets the player practice combos/moves freely!
+	if training_passive:
+		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
+		_slide_with_knock(delta)
+		_check_landing()
+		_update_animation()
+		return
 
 	# Think a few times a second, only when free to act
 	if not busy and not attacking and stun <= 0.0 and dash_t <= 0.0:
@@ -956,17 +997,30 @@ func _special() -> void:
 	armor = true
 	match element:
 		AIR:
-			await _run_move("cast2", CAST_START, CAST_END, [[VOLLEY_TIME, _air_tornado]])
+			if anim.has_animation("twoHands"):
+				var th_len := anim.get_animation("twoHands").length
+				await _run_move("twoHands", 0.0, th_len, [[th_len * 0.52, _air_tornado]], 1.25)
+			else:
+				await _run_move("cast2", CAST_START, CAST_END, [[VOLLEY_TIME, _air_tornado]])
 		WATER:
-			await _water_cast(_water_freeze)
+			if anim.has_animation("twoHands"):
+				var th_len := anim.get_animation("twoHands").length
+				await _run_move("twoHands", 0.0, th_len, [[th_len * 0.52, _water_freeze]], 1.25)
+			else:
+				await _water_cast(_water_freeze)
 		EARTH:
 			await _earth_combo()
 		FIRE:
 			var fmode := fire_special_idx % 3
 			fire_special_idx += 1
 			if fmode == 0:
-				Fx.lightning_charge(model, maxf(VOLLEY_TIME - CAST_START, 0.5))
-				await _run_move("cast2", CAST_START, CAST_END, [[VOLLEY_TIME, _fire_lightning]], 1.1)
+				if anim.has_animation("twoHands"):
+					var th_len := anim.get_animation("twoHands").length
+					Fx.lightning_charge(model, maxf(th_len * 0.52 / 1.2, 0.5))
+					await _run_move("twoHands", 0.0, th_len, [[th_len * 0.52, _fire_lightning]], 1.2)
+				else:
+					Fx.lightning_charge(model, maxf(VOLLEY_TIME - CAST_START, 0.5))
+					await _run_move("cast2", CAST_START, CAST_END, [[VOLLEY_TIME, _fire_lightning]], 1.1)
 			elif fmode == 1:
 				var events := []
 				var n := 8
@@ -1014,30 +1068,31 @@ func _air_tornado() -> void:
 		"pull": 5.0, "lift": 4.5, "move_dir": aim, "move_speed": 5.0, "knockdown_end": true}, vis)
 
 
-# Water special: ice spikes rise under the target (with a warning, so he can run out) and freeze him
+# Water special: surging Flush of Water that flash-freezes into Ice on contact!
 func _water_freeze() -> void:
 	if not _target_ok() or dead:
 		return
-	var pos: Vector3 = player.global_position
-	Fx.ring(get_parent(), pos + Vector3(0, 0.08, 0), Color(Fx.COLORS[WATER], 0.7), 2.8, 0.8)
-	Zone.create(get_parent(), pos, self, WATER, {
-		"delay": 0.8, "duration": 1.0, "radius": 2.6, "height": 5.0,
-		"start_damage": 8.0 * float(DIFF[difficulty]["dmg"]), "freeze_time": 2.0, "rise_visual": true}, Fx.water_geyser_special())
+	var origin := _hand_pos()
+	_shoot(_aimed(origin), origin, 1.0, 1.55, 0, {
+		"kind": "whip", "speed": 32.0, "damage": 12.0 * float(DIFF[difficulty]["dmg"]),
+		"knockback": 2.0, "homing": 2.0, "freeze_on_hit": 2.6, "no_rise": true
+	})
 
 
-# Earth Special: Seismic Stomp -> rolling floor trail of rocks pushing & knocking down the target!
+# Earth Special: Earth Trail -> rolling floor trail of sculpted rocks pushing & knocking down the target!
 func _earth_combo() -> void:
 	if not _target_ok():
 		return
 	var aim := _flat_dir_to_player()
 	var dmg_m: float = float(DIFF[difficulty]["dmg"])
-	if anim.has_animation("stomp"):
-		var s_len := anim.get_animation("stomp").length
-		var impact_t := clampf(s_len * 0.42, 0.22, 0.55)
-		await _run_move("stomp", 0.0, minf(s_len, 1.15), [[impact_t, func():
+	var et_clip := _clip(["earthTrail", "stomp"])
+	if et_clip != "":
+		var s_len := anim.get_animation(et_clip).length
+		var impact_t := clampf(s_len * 0.45, 0.22, 0.65)
+		await _run_move(et_clip, 0.0, minf(s_len, 1.25), [[impact_t, func():
 			if not dead:
 				Fx.earth_stomp_trail(get_parent(), Vector3(global_position.x, ground_y, global_position.z), aim, self, dmg_m)
-		]], 1.15)
+		]], 1.2)
 	else:
 		Fx.earth_stomp_trail(get_parent(), Vector3(global_position.x, ground_y, global_position.z), aim, self, dmg_m)
 
@@ -1416,4 +1471,16 @@ func _update_animation() -> void:
 	elif horizontal > 0.5:
 		_play(_clip(["run", "walk"]))
 	else:
-		_play("idle")
+		_idle_swap_t -= get_physics_process_delta_time()
+		var idles: Array = []
+		if anim.has_animation("fightIdle1"):
+			idles.append("fightIdle1")
+		if anim.has_animation("fightIdle2"):
+			idles.append("fightIdle2")
+		if not idles.is_empty():
+			if _idle_swap_t <= 0.0:
+				_idle_swap_t = randf_range(4.2, 6.8)
+				_idle_idx = (_idle_idx + 1) % idles.size()
+			_play(str(idles[_idle_idx % idles.size()]), 0.20, 0.0, 1.0)
+		else:
+			_play("idle")

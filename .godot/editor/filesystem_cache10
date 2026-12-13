@@ -100,7 +100,7 @@ Lola B Styperek.fbx::PackedScene::1710264356642181801::1796941230::1796947357::1
 Lola B Styperek_0.png::CompressedTexture2D::8149768195011571647::1796947354::1796947360::1::::<><><>0<>0<>144bb295e5cd6b3e53c85eccf84f137f<>res://.godot/imported/Lola B Styperek_0.png-71626b2e0e7e71c7903f9a256c3a15a9.s3tc.ctex::
 Lola B Styperek_1.png::CompressedTexture2D::2787402981280969567::1796947355::1796947355::1::::<><><>0<>0<>4d46f11c91627f511652ef6d13d7b6fc<>res://.godot/imported/Lola B Styperek_1.png-355121de09cd5136f3a604af51127d43.ctex::
 Lola B Styperek_2.png::CompressedTexture2D::813823893564773161::1796947356::1796947360::1::::<><><>0<>0<>e76a1fd83bc753ee477f48944e636fad<>res://.godot/imported/Lola B Styperek_2.png-f6b7fb91a27b9267334d7ca0c045453f.s3tc.ctex::
-::res://assets/models/::1797131767
+::res://assets/models/::1797132592
 attack.fbx::PackedScene::7515027236637074966::1794664969::1794666995::1::::<><><>0<>0<>206b1c6dd4dfda95cf05052d642382f6<>res://.godot/imported/attack.fbx-aa0f522b072d3cbc2eee82adf1dc4664.scn::uid://u153tyhsuh4q::::res://assets/models/anims/attack.res
 block.fbx::PackedScene::6593799594658938962::1794737666::1794762016::1::::<><><>0<>0<>c109e797ceba3be5bdb79822d9c8fe09<>res://.godot/imported/block.fbx-8e3ba11da025c61f5b8386e82cbb8787.scn::uid://eee1ml8lliy1::::res://assets/models/anims/block.res
 cast2.fbx::PackedScene::4918680691414415572::1794737839::1794762017::1::::<><><>0<>0<>84d4318c53a4ece6e9a22b84d12100a4<>res://.godot/imported/cast2.fbx-a28a92d029d400371dfe1242782271b8.scn::uid://61ihxyns3aso::::res://assets/models/anims/cast2.res
@@ -387,11 +387,15 @@ namaqualand_cliff_02_nor_gl_1k.jpg::CompressedTexture2D::4993290884383794312::17
 Scene_-_Root_baseColor.png::CompressedTexture2D::6403899016974284870::1796962390::1796963108::1::::<><><>0<>0<>fdab9f4baa7e4786a82fe5f2959cec0c<>res://.godot/imported/Scene_-_Root_baseColor.png-89d5b154c96fd1486ef5288e8bb86bd4.ctex::
 Scene_-_Root_metallicRoughness.png::CompressedTexture2D::3346352724746398728::1796962391::1796963109::1::::<><><>0<>0<>47f54c6f9fea89fd9b53177082386dec<>res://.godot/imported/Scene_-_Root_metallicRoughness.png-d71ff2771ef540a496ff063f6a7e0c86.ctex::
 Scene_-_Root_normal.png::CompressedTexture2D::6190455787169787772::1796962392::1796963108::1::::<><><>0<>0<>9cfbc3ef04ec041d4f9dac6af2c1ca34<>res://.godot/imported/Scene_-_Root_normal.png-c5f740667e565e4bbacf9270b55c782f.ctex::
-::res://assets/ui/::1797016813
+::res://assets/ui/::1797187563
 card_brawl.jpg::CompressedTexture2D::1529865636560801121::1797016432::1797016813::1::::<><><>0<>0<>39df6fa8834fc98be4fa00d3502d083b<>res://.godot/imported/card_brawl.jpg-00adc3afe11ce7b793e18a432060f18f.ctex::
 card_duel.jpg::CompressedTexture2D::3729713967020316265::1797016429::1797016813::1::::<><><>0<>0<>0e4c2b0a5b4f2466dcd20935fe316663<>res://.godot/imported/card_duel.jpg-6c9ade41c1f28e3562490f6c194d0c1c.ctex::
 card_story.jpg::CompressedTexture2D::6416197904177639581::1797016430::1797016813::1::::<><><>0<>0<>f6dd04762aa05db6542ab4ce350fee62<>res://.godot/imported/card_story.jpg-1ac4f436e079d53445143cc2978d9f00.ctex::
 card_team.jpg::CompressedTexture2D::1834736431866182896::1797016509::1797016813::1::::<><><>0<>0<>5a9baa9dae5309cf1ef4a9a593a49774<>res://.godot/imported/card_team.jpg-cefe9958f650982a6cc9eb8642249bc8.ctex::
+master_air.jpg::CompressedTexture2D::4127031600950781742::1797186208::1797188511::1::::<><><>0<>0<>1799a2358a405bbb845dfd0bf7e6a14f<>res://.godot/imported/master_air.jpg-680ee90900ac558016a7ba810366a5c9.ctex::
+master_earth.jpg::CompressedTexture2D::3223073721730104023::1797186216::1797188511::1::::<><><>0<>0<>631383a749f519d8f6ca0f00b8e487d8<>res://.godot/imported/master_earth.jpg-1cce19993c6517c13722afd4e59d483a.ctex::
+master_fire.jpg::CompressedTexture2D::9114868006838306204::1797186215::1797188511::1::::<><><>0<>0<>5d6739af3a64c4b197fa37f4fab3145f<>res://.godot/imported/master_fire.jpg-173ad2f77ff141b477259fafd83a8d93.ctex::
+master_water.jpg::CompressedTexture2D::8204240081940769816::1797186212::1797188511::1::::<><><>0<>0<>3fddfc4cb38b53a320be063429e34a44<>res://.godot/imported/master_water.jpg-7a5cbae68cbe3d2844025dde066ac8ea.ctex::
 splash_bg.jpg::CompressedTexture2D::373574575357451516::1797016421::1797016813::1::::<><><>0<>0<>25377c648cd646acfa7f6e16dd0e0101<>res://.godot/imported/splash_bg.jpg-5ceab8c1b0a6990503a6bd353d683b1c.ctex::
 ::res://assets/Unity samples/::1794701776
 ::res://assets/vfx/::1794831296
@@ -415,7 +419,7 @@ Turbulence_08-512x512.png::CompressedTexture2D::2612931989709162653::1794770802:
 T_Random_45.png::CompressedTexture2D::6215546184635536355::1794770802::1794771173::1::::<><><>0<>0<>6f4945b14f5918d2257da081fd83d8f8<>res://.godot/imported/T_Random_45.png-60eab76302219d330557400ba6837251.s3tc.ctex::
 Vein_08-512x512.png::CompressedTexture2D::3082941766352392698::1794770802::1794771173::1::::<><><>0<>0<>90a87629ef7685d4403d28ba8c99ff67<>res://.godot/imported/Vein_08-512x512.png-bd659919c927b54dd3633c73488d64f4.s3tc.ctex::
 whiteT.tres::VisualShader::5885839586793439273::1797088928::0::1::::<><><>0<>0<><>::
-::res://scenes/::1797104933
+::res://scenes/::1797163078
 air_blast.tscn::PackedScene::4024659938162756586::1795062250::0::1::::<><><>0<>0<><>::uid://cfugx6v7jo40l::::res://scripts/fireball.gd<>uid://cv2a3qrm1wctd::::res://scenes/air_tornado_vfx.tscn
 air_shield.tscn::PackedScene::5219551111187902148::1794775524::0::1::::<><><>0<>0<><>::uid://cx24iwfa1bted::::res://scripts/fire_wall.gd<>uid://215p8nwsttrx::::res://scenes/air_shield_vfx.tscn
 air_shield_vfx.tscn::PackedScene::1950622650901410781::1794774570::0::1::::<><><>0<>0<><>::uid://c7uc6w4vfuygh::::res://assets/vfx/shield-vfx/shield_basic2.tres<>uid://c6cnj4rrsrnh7::::res://assets/vfx/shield-vfx/textures/star_06.png
@@ -424,6 +428,8 @@ animLib.tscn::PackedScene::2704296306514368328::1795214611::0::1::::<><><>0<>0<>
 arena2.tscn::PackedScene::1731252214476777785::1795199624::0::1::::<><><>0<>0<><>::uid://ocetpmcmlriq::::res://scenes/player.tscn<>uid://iavnid63sg2h::::res://assets/arena/scene.gltf<>uid://4wuecxdcf0dc::::res://scenes/fighter.tscn
 arena3.tscn::PackedScene::4972457859279360358::1795266971::0::1::::<><><>0<>0<><>::uid://ocetpmcmlriq::::res://scenes/player.tscn<>uid://4wuecxdcf0dc::::res://scenes/fighter.tscn<>uid://bxlttcyjq5kfi::::res://scenes/air_blast.tscn<>uid://st81p07irf18::::res://assets/arena3/scene.gltf<>res://scenes/water_orb.tscn<>uid://cpnkyllaos6df::::res://scenes/rock.tscn<>uid://dqgojbhq73g8r::::res://assets/rocks/textures/namaqualand_cliff_02_diff_1k.jpg<>uid://d0lu72naa57u0::::res://scenes/fireball.tscn<>uid://cgmnikkvx4rpk::::res://scenes/air_shield.tscn<>uid://by8i2jeh0ff8b::::res://scenes/ice_wall.tscn<>uid://j575645efgxo::::res://scenes/earth_wall.tscn<>uid://egjysgnqvyij::::res://scenes/firewall.tscn
 arena.tscn::PackedScene::3003299494301943155::1795159472::0::1::::<><><>0<>0<><>::uid://ocetpmcmlriq::::res://scenes/player.tscn<>uid://bq177e0gcysti::::res://scenes/hit_burst.tscn<>uid://bxlttcyjq5kfi::::res://scenes/air_blast.tscn<>uid://cgmnikkvx4rpk::::res://scenes/air_shield.tscn<>uid://bo313k27iqbpx::::res://assets/arena2/scene.gltf<>res://scenes/water_orb.tscn<>uid://4wuecxdcf0dc::::res://scenes/fighter.tscn<>uid://cpnkyllaos6df::::res://scenes/rock.tscn<>uid://d0lu72naa57u0::::res://scenes/fireball.tscn<>uid://by8i2jeh0ff8b::::res://scenes/ice_wall.tscn<>uid://j575645efgxo::::res://scenes/earth_wall.tscn<>uid://egjysgnqvyij::::res://scenes/firewall.tscn
+dojo.tscn::PackedScene::-1::1797142926::0::1::::<><><>0<>0<><>::
+dojo_arena.tscn::PackedScene::-1::1797163078::0::1::::<><><>0<>0<><>::
 dummy.tscn::PackedScene::7929666658694655299::1794955050::0::1::::<><><>0<>0<><>::uid://der70fmg5kgwk::::res://scripts/dummy.gd
 earth_wall.tscn::PackedScene::695629117341553308::1796963892::0::1::::<><><>0<>0<><>::uid://b60bh7qg6j3cd::::res://scripts/earth_wall.gd<>res://assets/rocks/big_rock_1b/scene.gltf
 fighter2.tscn::PackedScene::6804242887700531398::1796588096::0::1::::<><><>0<>0<><>::uid://opgavet7apbh::::res://scripts/fighter.gd<>uid://bxlttcyjq5kfi::::res://scenes/air_blast.tscn<>res://scenes/water_orb.tscn<>uid://cpnkyllaos6df::::res://scenes/rock.tscn<>uid://d0lu72naa57u0::::res://scenes/fireball.tscn<>uid://cgmnikkvx4rpk::::res://scenes/air_shield.tscn<>uid://by8i2jeh0ff8b::::res://scenes/ice_wall.tscn<>uid://j575645efgxo::::res://scenes/earth_wall.tscn<>uid://egjysgnqvyij::::res://scenes/firewall.tscn<>uid://bq177e0gcysti::::res://scenes/hit_burst.tscn<>uid://dp3uo6p817iqq::::res://assets/characters/exo_red.fbx<>uid://u153tyhsuh4q::::res://assets/models/anims/attack.res<>uid://eee1ml8lliy1::::res://assets/models/anims/block.res<>uid://61ihxyns3aso::::res://assets/models/anims/cast2.res<>uid://b4jku0te7dpeq::::res://assets/models/anims/death.res<>uid://rcuiuc2odqsa::::res://assets/models/anims/fall.res<>uid://bw8kflnxpf7v4::::res://assets/models/anims/flip.res<>uid://rh8ax7up6ca::::res://assets/models/anims/hit.res<>res://assets/models/anims/idle.anim<>uid://be44ndk0pr0nb::::res://assets/models/anims/jump.res<>uid://csnv4lmaxsegq::::res://assets/models/anims/kick.res<>uid://dgtuto6lrjl55::::res://assets/models/anims/run.res<>uid://1be1c578cd5p::::res://assets/models/anims/uppercut.res
@@ -446,26 +452,31 @@ water_orb.tscn::PackedScene::-1::1794871744::0::1::::<><><>0<>0<><>::res://scrip
 water_soft.tres::StandardMaterial3D::8192617806820489184::1794848689::0::1::::<><><>0<>0<><>::uid://dq2f7ifmx44je::::res://scenes/soft_dot.tres
 water_streak.tres::StandardMaterial3D::2760074784459180155::1794848689::0::1::::<><><>0<>0<><>::
 water_wave.tscn::PackedScene::5751126595516870304::1794926279::0::1::::<><><>0<>0<><>::uid://cfugx6v7jo40l::::res://scripts/fireball.gd<>uid://dhhk3jdluj8il::::res://scripts/water_stream.gd
-::res://scripts/::1797105533
+::res://scripts/::1797164093
 air_blast.gdshader::Shader::7198495225499042868::1797088928::0::1::::<><><>0<>0<><>::
 air_ribbon.gdshader::Shader::1162980405773774367::1796966756::0::1::::<><><>0<>0<><>::
 audio.gd::GDScript::1269395309399006683::1797012674::0::1::::<>Node<><>0<>0<><>::
-bend.gd::GDScript::2995021697840768786::1797123088::0::1::::Bend<>RefCounted<><>0<>0<><>::
+bend.gd::GDScript::2995021697840768786::1797136089::0::1::::Bend<>RefCounted<><>0<>0<><>::
 clash.gd::GDScript::9131998331297441990::1797013899::0::1::::Clash<>RefCounted<><>0<>0<><>::
+dojo.gd::GDScript::2717920701802009688::1797162624::0::1::::<>Node3D<><>0<>0<><>::
+dojo_arena.gd::GDScript::6149878568889431030::1797163077::0::1::::<>Node3D<><>0<>0<><>::
+dojo_floor.gdshader::Shader::3785470832856810746::1797162165::0::1::::<><><>0<>0<><>::
+dojo_hall.gd::GDScript::7467709280204195958::1797187080::0::1::::DojoHall<>RefCounted<><>0<>0<><>::
 dummy.gd::GDScript::7477099717534105214::1794695308::0::1::::<>CharacterBody3D<><>0<>0<><>::
-earth_wall.gd::GDScript::4613959203652200495::1797128413::0::1::::<>Area3D<><>0<>0<><>::
-fighter.gd::GDScript::1013974889275572677::1797131501::0::1::::<>CharacterBody3D<><>0<>0<><>::
-fireball.gd::GDScript::5165480178005263377::1797029987::0::1::::<>Area3D<><>0<>0<><>::
+earth_wall.gd::GDScript::4613959203652200495::1797136083::0::1::::<>Area3D<><>0<>0<><>::
+fighter.gd::GDScript::1013974889275572677::1797142523::0::1::::<>CharacterBody3D<><>0<>0<><>::
+fireball.gd::GDScript::5165480178005263377::1797136085::0::1::::<>Area3D<><>0<>0<><>::
 fire_wall.gd::GDScript::6444699212834558911::1796664249::0::1::::<>Area3D<><>0<>0<><>::
-fx.gd::GDScript::4998997501602465264::1797131076::0::1::::Fx<>RefCounted<><>0<>0<><>::
-game_state.gd::GDScript::4595073030563516014::1797125579::0::1::::<>Node<><>0<>0<><>::
+fx.gd::GDScript::4998997501602465264::1797134477::0::1::::Fx<>RefCounted<><>0<>0<><>::
+game_state.gd::GDScript::4595073030563516014::1797162625::0::1::::<>Node<><>0<>0<><>::
 hit_burst.gd::GDScript::3815268547252174699::1794754933::0::1::::<>GPUParticles3D<><>0<>0<><>::
 ice.gdshader::Shader::2665677085190323777::1797088928::0::1::::<><><>0<>0<><>::
 ice_wall.gd::GDScript::5663055184713051527::1794957768::0::1::::<>Area3D<><>0<>0<><>::
-japanese_theme.gd::GDScript::894893259126729565::1797123796::0::1::::JapaneseTheme<>RefCounted<><>0<>0<><>::
+japanese_theme.gd::GDScript::894893259126729565::1797138089::0::1::::JapaneseTheme<>RefCounted<><>0<>0<><>::
 match_manager.gd::GDScript::5249309794864962471::1797106076::0::1::::<>Node<><>0<>0<><>::
-menu.gd::GDScript::8521374868075098694::1797125581::0::1::::<>Control<><>0<>0<><>::
-player.gd::GDScript::7662029025807859574::1797131116::0::1::::<>CharacterBody3D<><>0<>0<><>::
+menu.gd::GDScript::8521374868075098694::1797142928::0::1::::<>Control<><>0<>0<><>::
+player.gd::GDScript::7662029025807859574::1797139579::0::1::::<>CharacterBody3D<><>0<>0<><>::
+shoji_wall.gdshader::Shader::2089252954054881520::1797162166::0::1::::<><><>0<>0<><>::
 spirit_arena.gd::GDScript::7791720857171799063::1797123797::0::1::::<>Node3D<><>0<>0<><>::
 spirit_water.gdshader::Shader::4325648768419422457::1797018687::0::1::::<><><>0<>0<><>::
 story_env.gd::GDScript::1957151132604242668::1797121327::0::1::::StoryEnv<>RefCounted<><>0<>0<><>::

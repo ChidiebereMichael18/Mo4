@@ -5,3 +5,7 @@ res://scripts/bend.gd
 res://scripts/earth_wall.gd
 res://scripts/fireball.gd
 res://scripts/japanese_theme.gd
+res://scripts/game_state.gd
+res://scripts/menu.gd
+res://scripts/dojo.gd
+res://scripts/dojo_hall.gd

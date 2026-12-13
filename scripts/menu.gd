@@ -240,6 +240,7 @@ func _build_hub() -> void:
 	h_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(h_sp)
 
+	header.add_child(UiKit.button("TRAINING DOJO", _start_dojo, Color(0.18, 0.42, 0.34), Vector2(152, 42), 14))
 	header.add_child(UiKit.button("SETTINGS", func(): _show("settings"), Color(0.16, 0.21, 0.31), Vector2(118, 42), 14))
 	if not OS.has_feature("web"):
 		header.add_child(UiKit.button("QUIT", func(): get_tree().quit(), Color(0.32, 0.12, 0.14), Vector2(80, 42), 14))
@@ -533,6 +534,14 @@ func _build_story() -> void:
 	box.add_child(UiKit.button("Back to Hub", func(): _show("title"), Color(0.20, 0.22, 0.28), Vector2(240, 44), 17))
 
 	screens["story"] = center
+
+
+func _start_dojo() -> void:
+	GameState.save_settings()
+	MatchManager.match_active = false
+	MatchManager.in_arena = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file(GameState.DOJO_PATH)
 
 
 func _start_story(chapter: int) -> void:
