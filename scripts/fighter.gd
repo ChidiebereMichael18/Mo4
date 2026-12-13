@@ -1261,11 +1261,11 @@ func take_damage(amount: float, from_dir := Vector3.ZERO) -> void:
 	if guarding:
 		amount *= 0.2
 		from_dir *= 0.3
-	# If trapped in a Neck-High Rock Prison, ANY hit (kick/punch/blast!) SHATTERS the stone for bonus damage + knockdown!
-	var shattered_rock := false
+	# If trapped in a Neck-High Rock Prison, ANY hit SHATTERS the stone; if frozen in Ice, Water/Ice shots SHATTER the ice!
+	var shattered_prison := false
 	if get_meta("earth_prison", null) != null and is_instance_valid(get_meta("earth_prison", null)):
-		shattered_rock = Fx.shatter_earth_prison(self, from_dir)
-		if shattered_rock:
+		shattered_prison = Fx.shatter_earth_prison(self, from_dir)
+		if shattered_prison:
 			frozen = 0.0
 			anim.speed_scale = 1.0
 			busy = false
@@ -1273,6 +1273,16 @@ func take_damage(amount: float, from_dir := Vector3.ZERO) -> void:
 			amount += 18.0
 			if has_node("/root/Audio"):
 				get_node("/root/Audio").call("sfx", "earth2", global_position, 2.0, 0.05, 1.1)
+	elif he == WATER and get_meta("ice_prison", null) != null and is_instance_valid(get_meta("ice_prison", null)):
+		shattered_prison = Fx.shatter_ice_prison(self)
+		if shattered_prison:
+			frozen = 0.0
+			anim.speed_scale = 1.0
+			busy = false
+			current_anim = ""
+			amount += 16.0
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").call("sfx", "iceCrack", global_position, 2.0, 0.05, 1.2)
 	health = maxf(0.0, health - amount)
 	recent_hits += 1
 	recent_hits_t = 2.4
@@ -1280,12 +1290,12 @@ func take_damage(amount: float, from_dir := Vector3.ZERO) -> void:
 	print("FIGHTER hit ", snappedf(amount, 0.1), " | hp ", snappedf(health, 0.1), " / ", max_health)
 	_popup(amount, he)
 	var flat := Vector3(from_dir.x, 0.0, from_dir.z)
-	knock += flat * (5.5 if shattered_rock else (1.5 if light else 4.5))   # big launch on stone shatter!
+	knock += flat * (5.5 if shattered_prison else (1.5 if light else 4.5))   # big launch on prison shatter!
 	Fx.flash(model, he, get_tree())
 	flinch = 0.25 if light else 0.9                         # leans back (big, because the camera is far)
 	if health <= 0.0:
 		_die()
-	elif shattered_rock:
+	elif shattered_prison:
 		knock_down(from_dir)
 	elif frozen > 0.0:
 		pass
@@ -1368,7 +1378,7 @@ func knock_down(dir := Vector3.ZERO) -> void:
 
 
 func _land_thud() -> void:
-	Fx.ring(get_parent(), global_position + Vector3(0, 0.1, 0), Color(1, 1, 1, 0.6), 2.2, 0.35)
+	Fx.slam_crater(get_parent(), global_position)
 
 
 func encase_in_rock(duration := 4.2) -> void:

@@ -1707,12 +1707,10 @@ func _combo_step() -> void:
 
 
 func _try_punch_earth_wall() -> bool:
-	# Aim at ANY individual pillar in your Earth Wall and punch JUST that rock straight at your target!
+	# Aim at ANY individual pillar in ANY Earth Wall (yours OR your opponent's!) and punch JUST that rock straight at your target!
 	var aim := _aim_direction()
 	for w in get_tree().get_nodes_in_group("shields"):
 		if not is_instance_valid(w) or not w.has_method("pick_and_pluck_pillar"):
-			continue
-		if w.get("owner_node") != self:
 			continue
 		var res: Dictionary = w.call("pick_and_pluck_pillar", global_position, aim, 7.5)
 		if not res.is_empty():
@@ -2429,8 +2427,8 @@ func knock_down(dir := Vector3.ZERO) -> void:
 
 
 func _land_thud() -> void:
-	Fx.ring(get_parent(), global_position + Vector3(0, 0.1, 0), Color(1, 1, 1, 0.45), 1.8, 0.25)
-	add_shake(0.18)
+	Fx.slam_crater(get_parent(), global_position)
+	add_shake(0.24)
 
 
 func _die() -> void:

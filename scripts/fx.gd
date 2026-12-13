@@ -591,6 +591,32 @@ static func _dark_rock_mat() -> StandardMaterial3D:
 	return mat
 
 
+static func slam_crater(parent: Node, pos: Vector3) -> void:
+	# Cinematic ground-impact rock crater burst when a fighter slams onto the floor from a heavy knockdown!
+	if parent == null or not parent.is_inside_tree():
+		return
+	ring(parent, pos + Vector3(0.0, 0.10, 0.0), Color(0.82, 0.80, 0.75, 0.85), 3.4, 0.34)
+	burst(parent, pos + Vector3(0.0, 0.25, 0.0), 2, true, 0, false)
+	if parent.has_node("/root/Audio"):
+		parent.get_node("/root/Audio").call("sfx", "earth", pos, -1.5, 0.10, 0.85)
+	var count := 7
+	for i in count:
+		var ang := TAU * float(i) / float(count) + randf_range(-0.18, 0.18)
+		var dist := randf_range(1.15, 1.85)
+		var w := randf_range(0.55, 0.92)
+		var hm := randf_range(0.85, 1.30)
+		var rock := _spawn_real_rock(w, hm)
+		var rh: float = float(rock.get_meta("h", 0.9))
+		parent.add_child(rock)
+		rock.global_position = Vector3(pos.x + cos(ang) * dist, pos.y - rh, pos.z + sin(ang) * dist)
+		rock.rotation = Vector3(sin(ang) * 0.42, ang + randf_range(-0.4, 0.4), -cos(ang) * 0.42)
+		var tw := rock.create_tween()
+		tw.tween_property(rock, "global_position:y", pos.y - 0.12, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.95)
+		tw.tween_property(rock, "global_position:y", pos.y - rh - 0.25, 0.35)
+		tw.tween_callback(rock.queue_free)
+
+
 static func earth_heavy_wave(parent: Node, origin: Vector3, aim: Vector3, shooter: Node, dmg_mult := 1.0) -> void:
 	# Earth Heavy (H - Leg Sweep): wide 3-lane crescent rupture of rising ground rocks that launches & knocks down!
 	if parent == null or not parent.is_inside_tree():
@@ -1617,13 +1643,29 @@ static func ice_block(target: Node3D, duration: float) -> void:
 	holder.add_child(base)
 
 	holder.scale = Vector3(1.0, 0.05, 1.0)
+	var old_ice = target.get_meta("ice_prison", null)
+	if old_ice != null and is_instance_valid(old_ice):
+		(old_ice as Node).queue_free()
 	target.add_child(holder)
+	target.set_meta("ice_prison", holder)
 	if target.has_node("/root/Audio"):
 		target.get_node("/root/Audio").call("sfx", "iceFreeze", target.global_position, 0.0, 0.05)
 	var tw := holder.create_tween()
 	tw.tween_property(holder, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(maxf(duration - 0.14, 0.1))
 	tw.tween_callback(_shatter_ice.bind(holder))
+
+
+static func shatter_ice_prison(target: Node3D) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	var p = target.get_meta("ice_prison", null)
+	if p == null or not is_instance_valid(p):
+		target.set_meta("ice_prison", null)
+		return false
+	target.set_meta("ice_prison", null)
+	_shatter_ice(p as Node3D)
+	return true
 
 
 static func _shatter_ice(m: Node3D) -> void:

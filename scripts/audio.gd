@@ -121,13 +121,22 @@ func hit(element: int, pos: Vector3, strong := false) -> void:
 
 
 func music(n: String) -> void:
-	if n == music_name and music_player.playing:
-		return
-	music_name = n
-	var s := _find_stream(MUSIC_DIR, n)
+	# During fights ("battle_theme"), play opening.mp3 softly in the background (-11 dB) so bending SFX stay crisp!
+	var target_vol := -11.0 if n == "battle_theme" else 0.0
+	var track := n
+	var s := _find_stream(MUSIC_DIR, track)
+	if s == null and n == "battle_theme":
+		track = "opening"
+		s = _find_stream(MUSIC_DIR, track)
 	if s == null:
 		music_player.stop()
 		return
+	if track == music_name and music_player.playing:
+		# Already playing the same song (e.g. menu -> fight): just duck/raise volume smoothly without restarting!
+		var dtw := create_tween()
+		dtw.tween_property(music_player, "volume_db", target_vol, 0.7)
+		return
+	music_name = track
 	_make_loop(s)
 	var tw := create_tween()
 	if music_player.playing:
@@ -136,7 +145,7 @@ func music(n: String) -> void:
 		music_player.stream = s
 		music_player.volume_db = -40.0
 		music_player.play())
-	tw.tween_property(music_player, "volume_db", 0.0, 0.8)
+	tw.tween_property(music_player, "volume_db", target_vol, 0.8)
 
 
 func _make_loop(s: AudioStream) -> void:
