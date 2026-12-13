@@ -22,12 +22,10 @@ func _ready() -> void:
 
 	JapaneseTheme.apply_sky_lighting(self, Vector3.ZERO, 0, is_day)
 
-	var floor_mat := StoryEnv._flagstone_mat(
-		Color(0.42, 0.40, 0.36), Color(0.32, 0.30, 0.27),
-		Color(0.11, 0.11, 0.10), Color(0.16, 0.30, 0.18), 0.34, 0.74)
+	var floor_mat := StoryEnv._std_mat(Color(0.48, 0.42, 0.38), 0.82)
 	var upper_mat := StoryEnv._flagstone_mat(
-		Color(0.48, 0.44, 0.38), Color(0.36, 0.33, 0.29),
-		Color(0.12, 0.11, 0.10), Color(0.20, 0.32, 0.18), 0.36, 0.72)
+		Color(0.52, 0.47, 0.42), Color(0.40, 0.36, 0.32),
+		Color(0.14, 0.12, 0.11), Color(0.20, 0.28, 0.18), 0.36, 0.76)
 	var wall_mat := StoryEnv._flagstone_mat(
 		Color(0.36, 0.34, 0.30), Color(0.26, 0.25, 0.22),
 		Color(0.09, 0.09, 0.08), Color(0.14, 0.24, 0.16), 0.45, 0.80)
@@ -129,3 +127,81 @@ func _ready() -> void:
 		var ang := TAU * float(i) / 8.0 + 0.35
 		var dist := 82.0 if i % 2 == 0 else 92.0
 		StoryEnv._place_rock_prop(self, cliff_src, Vector3(cos(ang) * dist, -5.0, sin(ang) * dist), 46.0, 1.65, rad_to_deg(ang), false)
+
+	# 11. Floating Spirit Islands hovering high in the sky with miniature pagodas!
+	var isl_mat := StoryEnv._std_mat(Color(0.34, 0.28, 0.26), 0.90)
+	for fi in [
+		[Vector3(-62.0, 26.0, -78.0), 11.0, 16.0],
+		[Vector3(64.0, 30.0, -82.0),  12.5, 18.0],
+		[Vector3(-76.0, 24.0, 48.0),  10.0, 14.0],
+		[Vector3(74.0, 28.0, 52.0),   11.5, 16.0],
+	]:
+		var fpos: Vector3 = fi[0]
+		var frad: float = float(fi[1])
+		var fh: float = float(fi[2])
+		var isl := Node3D.new()
+		isl.position = fpos
+		add_child(isl)
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = frad
+		cm.bottom_radius = 0.6
+		cm.height = fh
+		cm.radial_segments = 7
+		cone.mesh = cm
+		cone.material_override = isl_mat
+		cone.position.y = -fh * 0.5
+		isl.add_child(cone)
+		StoryEnv._make_pagoda(isl, Vector3(0.0, 0.0, 0.0), 2, frad * 0.65, roof_mat, wood_mat, wall_mat, window_mat, randf() * 360.0)
+		var tw := isl.create_tween().set_loops()
+		tw.tween_property(isl, "position:y", fpos.y + 2.2, 3.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(isl, "position:y", fpos.y - 2.2, 3.6).set_trans(Tween.TRANS_SINE)
+
+	# 12. Monumental Spirit Tree with sweeping gnarled roots & lush violet canopy overlooking the East Balcony!
+	_build_spirit_tree(Vector3(44.0, up_h, -4.0))
+
+
+func _build_spirit_tree(pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var bark := StoryEnv._std_mat(Color(0.24, 0.15, 0.10), 0.92)
+	var violet := StoryEnv._std_mat(Color(0.46, 0.34, 0.72), 0.76)
+
+	var trunk := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 2.0
+	tm.bottom_radius = 3.2
+	tm.height = 14.0
+	tm.radial_segments = 10
+	trunk.mesh = tm
+	trunk.material_override = bark
+	trunk.position.y = 7.0
+	root.add_child(trunk)
+
+	for i in 5:
+		var ang := TAU * float(i) / 5.0
+		var r_mesh := MeshInstance3D.new()
+		var rm := CylinderMesh.new()
+		rm.top_radius = 0.65
+		rm.bottom_radius = 1.25
+		rm.height = 8.5
+		rm.radial_segments = 7
+		r_mesh.mesh = rm
+		r_mesh.material_override = bark
+		r_mesh.position = Vector3(cos(ang) * 3.8, 2.2, sin(ang) * 3.8)
+		r_mesh.rotation_degrees = Vector3(sin(ang) * 42.0, 0.0, -cos(ang) * 42.0)
+		root.add_child(r_mesh)
+
+	for ci in 8:
+		var ang := TAU * float(ci) / 8.0
+		var can := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = randf_range(5.2, 7.4)
+		sm.height = sm.radius * 0.95
+		sm.radial_segments = 12
+		sm.rings = 7
+		can.mesh = sm
+		can.material_override = violet
+		can.position = Vector3(cos(ang) * 5.6, 15.2 + randf_range(-1.2, 1.8), sin(ang) * 5.6)
+		root.add_child(can)

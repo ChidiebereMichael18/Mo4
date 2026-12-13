@@ -45,14 +45,13 @@ const ELEMENT_COMBOS := [
 		{"clip": "water2", "start": 0.0, "end": 99.0, "releases": [0.52], "release_frac": true, "from": "hand", "dmg": 1.15, "size": 1.05,"pat": "single", "speed": 1.25},
 		{"clip": "punch2", "start": 0.0, "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.20, "size": 1.05,"pat": "double", "speed": 1.22},
 	],
-	# EARTH: pure martial punches (punch2), roundhouseKick, original kick, flyingKick & uppercuts (legSweep=Heavy, stomp=Special!)
+	# EARTH: deliberate, weighty Avatar-style strikes (single slabs & pillars ripped out of the ground — NEVER spammy!)
 	[
-		{"clip": "punch2",         "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.15,"size": 1.05,"pat": "single", "speed": 1.12},
-		{"clip": "roundhouseKick", "start": 0.0,  "end": 99.0, "releases": [0.48], "release_frac": true, "from": "foot", "dmg": 1.25,"size": 1.12,"pat": "double", "speed": 1.20},
-		{"clip": "uppercut",       "start": 0.0,  "end": 0.55, "releases": [0.32],                       "from": "hand", "dmg": 1.2, "size": 1.1, "pat": "single", "speed": 1.05},
-		{"clip": "kick",           "start": 0.40, "end": 1.25, "releases": [0.80],                       "from": "foot", "dmg": 1.2, "size": 1.1, "pat": "single", "speed": 1.10},
-		{"clip": "attack",         "start": 0.60, "end": 2.25, "releases": [1.05, 1.80],                 "from": "hand", "dmg": 1.1, "size": 1.05,"pat": "single", "speed": 1.08},
-		{"clip": "flyingKick",     "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.35,"size": 1.18,"pat": "ring",   "speed": 1.42},
+		{"clip": "punch2",         "start": 0.0,  "end": 99.0, "releases": [0.50], "release_frac": true, "from": "hand", "dmg": 1.35,"size": 1.12,"pat": "single", "speed": 1.05},
+		{"clip": "uppercut",       "start": 0.0,  "end": 0.55, "releases": [0.32],                       "from": "hand", "dmg": 1.45,"size": 1.18,"pat": "single", "speed": 1.00},
+		{"clip": "roundhouseKick", "start": 0.0,  "end": 99.0, "releases": [0.48], "release_frac": true, "from": "foot", "dmg": 1.45,"size": 1.20,"pat": "single", "speed": 1.10},
+		{"clip": "kick",           "start": 0.40, "end": 1.25, "releases": [0.80],                       "from": "foot", "dmg": 1.40,"size": 1.18,"pat": "single", "speed": 1.05},
+		{"clip": "flyingKick",     "start": 0.85, "end": 99.0, "releases": [0.64], "release_frac": true, "from": "foot", "dmg": 1.60,"size": 1.28,"pat": "single", "speed": 1.25},
 	],
 	# FIRE: full martial arts mix — punch2, roundhouseKick, water2 sweep, original kick, uppercut & flyingKick!
 	[
@@ -98,9 +97,9 @@ const VARIANTS := [
 		{"kind": "whip", "speed": 30.0, "damage": 7.5, "knockback": 2.4, "homing": 2.0},
 		{"kind": "ice",  "speed": 40.0, "damage": 8.5, "knockback": 2.0, "homing": 0.0},
 	],
-	[   # earth: clean Avatar-style boulders (fist-sized stone & heavy boulder)
-		{"scale": 0.85, "speed": 26.0, "damage": 7.0, "knockback": 1.8},
-		{"scale": 1.15, "speed": 22.0, "damage": 9.5, "knockback": 2.6},
+	[   # earth: compact faceted stone chunk -> angular rock spike (ONE clean rock style!)
+		{"kind": "slab",   "scale": 0.92, "speed": 30.0, "damage": 11.0, "knockback": 3.4},
+		{"kind": "pillar", "scale": 0.96, "speed": 28.0, "damage": 13.0, "knockback": 4.2},
 	],
 	[   # fire: red fire, blue fire, a round fireball
 		{},
@@ -166,21 +165,23 @@ static func spawn(shooter: Node3D, scene: PackedScene, element: int, aim: Vector
 	elif element == WATER and kind == "":
 		Fx.to_water_vfx(p, "whip")
 	elif element == EARTH:
-		# Always use the new Boulder for Light shots and Big Rock 1B for Heavy shots (no moon rock!)
-		var use_scene: PackedScene = Fx.big_rock_scene if (p.knockdown and Fx.big_rock_scene != null) else (Fx.rock_scenes[0] if Fx.rock_scenes.size() > 0 else null)
-		if use_scene != null:
-			var spin := p.get_node_or_null("Spin")
-			if spin != null:
-				for c in spin.get_children():
-					c.queue_free()
-				var r := Fx.make_rock(use_scene, 1.25 if p.knockdown else 1.05, 1.0)
-				r.position.y = -0.5
-				spin.add_child(r)
+		var spin := p.get_node_or_null("Spin")
+		if spin != null:
+			for c in spin.get_children():
+				c.queue_free()
+			var slab := Fx.make_earth_slab("heavy" if p.knockdown else kind)
+			spin.add_child(slab)
 
-	# Earth and water come up out of the ground in front of you first
-	if (element == EARTH or element == WATER) and on_floor:
+	# Earth tears dramatically UP out of the ground in front of your stance (just like the Avatar show/movie!)
+	if element == EARTH and on_floor:
 		var flat := Vector3(aim.x, 0.0, aim.z).normalized()
-		p.rise_time = 0.22
+		p.rise_time = 0.28
+		p.rise_height = 1.45
+		start = Vector3(shooter.global_position.x, floor_y, shooter.global_position.z) + flat * 1.85
+		Fx.ring(shooter.get_parent(), start + Vector3(0.0, 0.06, 0.0), Color(0.58, 0.48, 0.34, 0.72), 1.6, 0.26)
+	elif element == WATER and on_floor:
+		var flat := Vector3(aim.x, 0.0, aim.z).normalized()
+		p.rise_time = 0.16
 		p.rise_height = maxf(start.y - floor_y, 0.8)
 		start = Vector3(start.x, floor_y, start.z) + flat * 1.0
 

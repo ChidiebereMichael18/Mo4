@@ -555,8 +555,8 @@ static func build_chapter(parent: Node3D, ch: Dictionary, chapter_idx: int) -> v
 			water_mat = _water_mat(Color(0.04, 0.14, 0.14, 0.90), Color(0.12, 0.32, 0.26, 0.84), Color(0.72, 0.88, 0.82), 0.65)
 			foliage_col = Color(0.18, 0.42, 0.22)  # Lush Earth Kingdom foliage
 		"fire_nation":
-			floor_mat = _flagstone_mat(Color(0.18, 0.16, 0.17), Color(0.12, 0.11, 0.12), Color(0.05, 0.04, 0.04), Color(0.45, 0.14, 0.06), 0.36, 0.62)
-			wall_mat = _flagstone_mat(Color(0.22, 0.14, 0.14), Color(0.15, 0.10, 0.10), Color(0.05, 0.03, 0.03), Color(0.50, 0.16, 0.06), 0.46, 0.68)
+			floor_mat = _flagstone_mat(Color(0.30, 0.25, 0.26), Color(0.22, 0.18, 0.19), Color(0.08, 0.05, 0.05), Color(0.65, 0.20, 0.08), 0.36, 0.60)
+			wall_mat = _flagstone_mat(Color(0.32, 0.20, 0.20), Color(0.22, 0.14, 0.14), Color(0.08, 0.04, 0.04), Color(0.65, 0.22, 0.08), 0.46, 0.66)
 			roof_mat = _std_mat(Color(0.62, 0.12, 0.10), 0.34, 0.20)  # Fire Nation crimson-gold roofs
 			wood_mat = _std_mat(Color(0.14, 0.08, 0.08), 0.48)
 			water_mat = _water_mat(Color(0.48, 0.08, 0.02, 0.96), Color(0.95, 0.36, 0.05, 0.94), Color(1.0, 0.82, 0.35), 0.55)  # Glowing volcanic caldera moat!

@@ -114,51 +114,75 @@ static func apply_daylight(scene: Node, center: Vector3, nation_idx := 0) -> voi
 	var sky := Sky.new()
 	var mat := ProceduralSkyMaterial.new()
 	match nation_idx % 5:
-		0: # Air Temple: crisp mountain blue & golden sunlit horizon
-			mat.sky_top_color = Color(0.14, 0.44, 0.86)
-			mat.sky_horizon_color = Color(0.72, 0.86, 0.98)
-			mat.ground_bottom_color = Color(0.24, 0.30, 0.36)
-			mat.ground_horizon_color = Color(0.64, 0.78, 0.90)
-		1: # Water Tribe: crisp arctic daylight
-			mat.sky_top_color = Color(0.10, 0.38, 0.80)
-			mat.sky_horizon_color = Color(0.68, 0.88, 0.99)
+		0: # Spirit Sanctuary / Air Temple: rich starry azure zenith fading into warm golden-peach sunset horizon!
+			mat.sky_top_color = Color(0.14, 0.24, 0.48)
+			mat.sky_horizon_color = Color(0.94, 0.72, 0.54)
+			mat.ground_bottom_color = Color(0.24, 0.22, 0.26)
+			mat.ground_horizon_color = Color(0.82, 0.64, 0.50)
+		1: # Water Tribe: crisp arctic daylight with pale teal horizon
+			mat.sky_top_color = Color(0.10, 0.36, 0.76)
+			mat.sky_horizon_color = Color(0.70, 0.88, 0.98)
 			mat.ground_bottom_color = Color(0.18, 0.32, 0.46)
 			mat.ground_horizon_color = Color(0.60, 0.82, 0.96)
 		2: # Ba Sing Se: warm sunlit golden-afternoon sky
-			mat.sky_top_color = Color(0.18, 0.48, 0.84)
-			mat.sky_horizon_color = Color(0.84, 0.88, 0.78)
-			mat.ground_bottom_color = Color(0.26, 0.28, 0.22)
-			mat.ground_horizon_color = Color(0.70, 0.76, 0.64)
+			mat.sky_top_color = Color(0.16, 0.38, 0.72)
+			mat.sky_horizon_color = Color(0.95, 0.78, 0.58)
+			mat.ground_bottom_color = Color(0.26, 0.24, 0.20)
+			mat.ground_horizon_color = Color(0.80, 0.68, 0.54)
 		3: # Fire Nation: dramatic volcanic golden sunset
 			mat.sky_top_color = Color(0.24, 0.22, 0.46)
 			mat.sky_horizon_color = Color(0.96, 0.52, 0.24)
 			mat.ground_bottom_color = Color(0.22, 0.14, 0.12)
 			mat.ground_horizon_color = Color(0.80, 0.42, 0.20)
-		_: # Republic City: bright coastal afternoon
-			mat.sky_top_color = Color(0.16, 0.46, 0.84)
-			mat.sky_horizon_color = Color(0.76, 0.88, 0.96)
-			mat.ground_bottom_color = Color(0.20, 0.26, 0.34)
-			mat.ground_horizon_color = Color(0.62, 0.78, 0.88)
+		_: # Republic City: bright coastal sunset
+			mat.sky_top_color = Color(0.16, 0.34, 0.68)
+			mat.sky_horizon_color = Color(0.92, 0.74, 0.62)
+			mat.ground_bottom_color = Color(0.20, 0.24, 0.32)
+			mat.ground_horizon_color = Color(0.76, 0.64, 0.56)
 
-	mat.sky_curve = 0.22
-	mat.sun_angle_max = 18.0
+	mat.sky_curve = 0.26
+	mat.sun_angle_max = 22.0
 	sky.sky_material = mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.68
+	env.ambient_light_energy = 0.76
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.12
 	env.fog_enabled = true
 	env.fog_light_color = mat.sky_horizon_color
-	env.fog_density = 0.0018
+	env.fog_density = 0.0014
 	env_node.environment = env
 
 	var root := Node3D.new()
 	root.name = "DaylightRoot"
 	scene.add_child(root)
+	_spawn_spirit_aurora(root, center)
 	_spawn_sakura_petals(root, center)
+
+
+static func _spawn_spirit_aurora(parent: Node3D, center: Vector3) -> void:
+	# Soft shimmering vertical Spirit World aurora curtains arching high across the sunset/twilight sky!
+	var aurora_cols := [Color(0.74, 0.58, 0.98, 0.16), Color(0.98, 0.78, 0.54, 0.14), Color(0.56, 0.84, 0.98, 0.14)]
+	for i in 6:
+		var ang := lerpf(-1.25, 1.25, float(i) / 5.0)
+		var dist := 155.0 + float(i % 2) * 18.0
+		var ribbon := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(54.0, 78.0)
+		ribbon.mesh = pm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = aurora_cols[i % aurora_cols.size()]
+		ribbon.material_override = m
+		ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(ribbon)
+		ribbon.global_position = center + Vector3(sin(ang) * dist, 58.0 + float(i % 2) * 8.0, -cos(ang) * dist)
+		ribbon.rotation_degrees = Vector3(90.0, rad_to_deg(-ang), 0.0)
 
 
 # ---------- Moonlit Ancient Chinese / Japanese Night Mode (Story Mode) ----------
@@ -175,29 +199,30 @@ static func apply_moonlit_night(scene: Node, center: Vector3, nation_idx: int) -
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var mat := ProceduralSkyMaterial.new()
-	# Deep midnight indigo sky with soft moonlit horizon
-	mat.sky_top_color = Color(0.02, 0.03, 0.09)
-	mat.sky_horizon_color = Color(0.08, 0.13, 0.26) if nation_idx != 3 else Color(0.16, 0.07, 0.10)
-	mat.ground_bottom_color = Color(0.02, 0.02, 0.04)
-	mat.ground_horizon_color = Color(0.06, 0.09, 0.16)
+	# Deep midnight indigo sky with soft moonlit horizon (Fire Nation gets warm volcanic ember bounce so it's dark & moody, NEVER pitch black!)
+	var is_fire := (nation_idx == 3)
+	mat.sky_top_color = Color(0.06, 0.03, 0.07) if is_fire else Color(0.02, 0.03, 0.09)
+	mat.sky_horizon_color = Color(0.28, 0.12, 0.12) if is_fire else Color(0.08, 0.13, 0.26)
+	mat.ground_bottom_color = Color(0.06, 0.03, 0.03) if is_fire else Color(0.02, 0.02, 0.04)
+	mat.ground_horizon_color = Color(0.18, 0.09, 0.08) if is_fire else Color(0.06, 0.09, 0.16)
 	mat.sky_curve = 0.20
 	sky.sky_material = mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.24, 0.32, 0.50)
-	env.ambient_light_energy = 0.52
+	env.ambient_light_color = Color(0.46, 0.30, 0.26) if is_fire else Color(0.26, 0.34, 0.52)
+	env.ambient_light_energy = 0.82 if is_fire else 0.56
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.08, 0.12, 0.22)
-	env.fog_density = 0.0038
+	env.fog_light_color = Color(0.18, 0.09, 0.09) if is_fire else Color(0.08, 0.12, 0.22)
+	env.fog_density = 0.0022 if is_fire else 0.0034
 	env.fog_sky_affect = 0.30
 	env_node.environment = env
 
 	var sun: DirectionalLight3D = scene.find_child("DirectionalLight3D", true, false) as DirectionalLight3D
 	if sun != null:
-		sun.light_color = Color(0.72, 0.82, 1.0)
-		sun.light_energy = 0.72
+		sun.light_color = Color(1.0, 0.78, 0.68) if is_fire else Color(0.74, 0.84, 1.0)
+		sun.light_energy = 0.96 if is_fire else 0.76
 
 	var night_root := Node3D.new()
 	night_root.name = "MoonlitNightRoot"

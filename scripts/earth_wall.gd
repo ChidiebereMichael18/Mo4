@@ -26,26 +26,28 @@ func _ready() -> void:
 		co.collision_layer = co.collision_layer | 2
 		co.collision_mask = co.collision_mask | 1 | 2 | 4
 
-	if rocks.is_empty():
-		return
-
 	var visual := Node3D.new()
 	add_child(visual)
 
-	for i in count:
-		var w_size := randf_range(1.25, 1.65)
-		var h_mult := randf_range(1.15, 1.55)
-		var r: Node3D = Fx.make_rock(rocks[randi() % rocks.size()], w_size, h_mult)
+	# Clean faceted multi-shard Avatar Earth Shield in ONE unified stone color!
+	var pillars := 5
+	for i in pillars:
+		var t := float(i) / float(pillars - 1)
+		var arch := 1.0 - absf(t - 0.5) * 0.55
+		var rx := randf_range(0.62, 0.84)
+		var h := lerpf(2.05, 2.95, arch)
+		var rz := randf_range(0.42, 0.58)
+		var r: Node3D = Fx.make_faceted_rock(rx, h, rz, 6)
 		visual.add_child(r)
 
-		var x := lerpf(-width * 0.5, width * 0.5, float(i) / maxf(count - 1.0, 1.0))
-		r.rotation = Vector3(randf_range(-0.14, 0.14), randf() * TAU, randf_range(-0.14, 0.14))
+		var x := lerpf(-width * 0.36, width * 0.36, t)
+		r.rotation = Vector3(randf_range(-0.10, 0.10), randf_range(-0.25, 0.25), randf_range(-0.12, 0.12))
 
-		var end := Vector3(x + randf_range(-0.18, 0.18), -0.1, randf_range(-0.18, 0.18))
-		r.position = end + Vector3(0, -burst_depth, 0)
+		var end := Vector3(x, -0.1, randf_range(-0.12, 0.12))
+		r.position = end + Vector3(0, -h - 0.6, 0)
 
-		create_tween().tween_property(r, "position", end, 0.35) \
-			.set_delay(randf() * 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		create_tween().tween_property(r, "position", end, 0.22) \
+			.set_delay(absf(t - 0.5) * 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func take_damage(amount: float, _from_dir := Vector3.ZERO) -> void:

@@ -650,6 +650,9 @@ func _update_hud() -> void:
 		else:
 			_hud_flow_label.text = "FLOW %d%%" % int(flow)
 			_hud_flow_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0))
+	if _hud_cross_style != null:
+		var aimed_on := _lock_ok() or _front_target(38.0, 0.84) != null
+		_hud_cross_style.border_color = Color(1.0, 0.86, 0.30, 0.96) if aimed_on else Color(1.0, 1.0, 1.0, 0.80)
 	if _hud_cd_slots.size() < 6:
 		return
 	var sb := $HUD.get_node_or_null("SkillBar")
@@ -806,10 +809,40 @@ func _target_point(maxd := 25.0) -> Vector3:
 	return global_position + fwd * minf(12.0, maxd)
 
 
+func _front_target(max_dist := 38.0, min_dot := 0.84) -> Node3D:
+	# Smart face-to-face lock: ONLY picks an enemy directly in front of your camera/facing cone (never behind you!)
+	var fwd := _aim_direction()
+	var best: Node3D = null
+	var best_score := 9999.0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f == self or not is_instance_valid(f) or f.get("dead") or not Teams.is_enemy(self, f) or not (f is Node3D):
+			continue
+		var fn := f as Node3D
+		var to := fn.global_position - global_position
+		var flat := Vector3(to.x, 0.0, to.z)
+		var dist := flat.length()
+		if dist < 0.8 or dist > max_dist:
+			continue
+		var dot := flat.normalized().dot(fwd)
+		if dot < min_dot:
+			continue
+		var score := dist * (1.35 - dot)
+		if score < best_score:
+			best_score = score
+			best = fn
+	return best
+
+
 func _smart_aim(from_pos: Vector3) -> Vector3:
-	# Strictly shoots where you are facing — zero hidden aim-assist behind you, and NEVER dips into the floor!
+	# Smart face-to-face target lock: locks onto enemies you are staring straight at (never behind you!)
 	if _lock_ok():
-		var aim_pt := lock_target.global_position + Vector3(0.0, 1.05, 0.0)
+		var aim_pt := lock_target.global_position + Vector3(0.0, 1.15, 0.0)
+		var d := aim_pt - from_pos
+		if d.length() > 0.1:
+			return d.normalized()
+	var front := _front_target(38.0, 0.84)
+	if front != null:
+		var aim_pt := front.global_position + Vector3(0.0, 1.15, 0.0)
 		var d := aim_pt - from_pos
 		if d.length() > 0.1:
 			return d.normalized()
@@ -1486,8 +1519,8 @@ func _run_move(clip: String, start: float, end: float, events: Array, speed_mult
 	jumping = false
 	current_anim = clip
 	anim.speed_scale = 1.0
-	var spd := maxf(speed_mult, 0.2)
-	anim.play(clip, 0.06, -spd if reverse else spd, reverse)
+	var spd := maxf(speed_mult * 1.28, 0.25)
+	anim.play(clip, 0.05, -spd if reverse else spd, reverse)
 	anim.seek(s_pos, true)
 
 	for e in events:
@@ -1639,7 +1672,7 @@ func _step_hit(step: Dictionary, is_last: bool) -> void:
 	elif element == FIRE and pat == "ring":
 		Fx.fire_nova_ring(get_parent(), Vector3(global_position.x, floor_y, global_position.z), 4.4)
 	if is_last:
-		light_cd = light_cooldown
+		light_cd = 0.28 if element == EARTH else light_cooldown
 
 
 func _cancel_combo() -> void:

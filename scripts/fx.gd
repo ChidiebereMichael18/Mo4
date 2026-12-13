@@ -47,11 +47,12 @@ static func burst(parent: Node, pos: Vector3, element: int, strong := false, var
 		1:
 			_splash(parent, pos, strong, variant == 1)
 		2:
-			var s := SphereMesh.new()
-			s.radius = 0.06
-			s.height = 0.12
-			s.material = _unshaded()
-			_cpu(parent, pos, s, 8 if strong else 4, 0.25, 1.4, 2.8, Vector3(0, -11.0, 0), Color(0.45, 0.35, 0.22, 0.75))
+			# Crisp angular light-stone chips + clean shockwave ring (ONE unified rock color, NO dust storm!)
+			ring(parent, pos, Color(0.78, 0.76, 0.72, 0.65), 1.9 if strong else 1.2, 0.22)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.10, 0.08, 0.12)
+			bm.material = _unshaded()
+			_cpu(parent, pos, bm, 12 if strong else 6, 0.28, 3.6, 6.8, Vector3(0, -14.0, 0), Color(0.72, 0.70, 0.66, 0.96))
 		3:
 			# Short, compact flame puff (no long trail)
 			_flames(parent, pos, 0.42 if strong else 0.28, variant == 1, 0.24 if strong else 0.16, false)
@@ -610,21 +611,21 @@ static func earth_stomp_trail(parent: Node, origin: Vector3, aim: Vector3, shoot
 				return
 			var dist := 2.4 + float(idx) * 2.45
 			var pt := origin + flat * dist + side * randf_range(-0.35, 0.35)
-			var w := lerpf(1.2, 2.15, float(idx) / float(steps - 1))
-			var h_m := lerpf(1.0, 1.65, float(idx) / float(steps - 1))
-			var rock := _spawn_real_rock(w, h_m)
-			var rh: float = float(rock.get_meta("h", 1.8))
+			var w := lerpf(0.75, 1.35, float(idx) / float(steps - 1))
+			var h_m := lerpf(1.25, 2.25, float(idx) / float(steps - 1))
+			var rock := make_faceted_rock(w, h_m, w * 0.82)
+			var rh := h_m
 			parent.add_child(rock)
-			rock.global_position = Vector3(pt.x, origin.y - rh, pt.z)
+			rock.global_position = Vector3(pt.x, origin.y - rh * 0.85, pt.z)
 			rock.rotation = Vector3(randf_range(-0.18, 0.18), atan2(flat.x, flat.z) + randf_range(-0.4, 0.4), randf_range(-0.18, 0.18))
 
 			var tw := rock.create_tween()
-			tw.tween_property(rock, "global_position:y", origin.y - 0.15, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(rock, "global_position:y", origin.y - 0.12, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_interval(0.55)
 			tw.tween_property(rock, "global_position:y", origin.y - rh - 0.3, 0.28)
 			tw.tween_callback(rock.queue_free)
 
-			ring(parent, Vector3(pt.x, origin.y + 0.08, pt.z), Color(COLORS[2], 0.65), w * 1.4, 0.25)
+			ring(parent, Vector3(pt.x, origin.y + 0.08, pt.z), Color(0.78, 0.76, 0.72, 0.60), w * 1.4, 0.25)
 			if idx % 3 == 0 and is_instance_valid(shooter) and shooter.has_node("/root/Audio"):
 				shooter.get_node("/root/Audio").call("sfx", "earth", pt, -2.0, 0.1, 0.7)
 
@@ -644,6 +645,81 @@ static func earth_stomp_trail(parent: Node, origin: Vector3, aim: Vector3, shoot
 					if f.has_method("knock_down"):
 						f.knock_down(flat)
 		)
+
+
+static var _earth_stone_mat_cache: StandardMaterial3D = null
+
+static func earth_rock_mat() -> StandardMaterial3D:
+	# ONE unified stylized warm limestone-gray rock material for ALL Earthbending (light, heavy, shield, stomp, surf!)
+	if _earth_stone_mat_cache != null:
+		return _earth_stone_mat_cache
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.68, 0.66, 0.62)
+	mat.roughness = 0.88
+	mat.metallic = 0.0
+	_earth_stone_mat_cache = mat
+	return mat
+
+
+static func make_faceted_rock(rx: float, height: float, rz: float, sides := 6) -> MeshInstance3D:
+	# Crisp flat-shaded angular faceted Avatar rock (no smooth spheres, no muddy textures!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base_pts: Array[Vector3] = []
+	var mid_pts: Array[Vector3] = []
+	var top_pts: Array[Vector3] = []
+	for i in sides:
+		var a := TAU * float(i) / float(sides) + randf_range(-0.16, 0.16)
+		var b_rad := randf_range(0.86, 1.12)
+		var m_rad := randf_range(0.76, 1.06)
+		var t_rad := randf_range(0.18, 0.42)
+		base_pts.append(Vector3(cos(a) * rx * b_rad, 0.0, sin(a) * rz * b_rad))
+		mid_pts.append(Vector3(cos(a + 0.18) * rx * m_rad, height * randf_range(0.46, 0.62), sin(a + 0.18) * rz * m_rad))
+		top_pts.append(Vector3(cos(a + 0.08) * rx * t_rad, height * randf_range(0.86, 1.0), sin(a + 0.08) * rz * t_rad))
+	var apex := Vector3(randf_range(-rx * 0.12, rx * 0.12), height * 1.04, randf_range(-rz * 0.12, rz * 0.12))
+	var bot := Vector3(0.0, -0.02, 0.0)
+	var add_tri := func(p0: Vector3, p1: Vector3, p2: Vector3):
+		var n := (p1 - p0).cross(p2 - p0).normalized()
+		st.set_normal(n); st.add_vertex(p0)
+		st.set_normal(n); st.add_vertex(p1)
+		st.set_normal(n); st.add_vertex(p2)
+	for i in sides:
+		var j := (i + 1) % sides
+		# Lower wall facets
+		add_tri.call(base_pts[i], base_pts[j], mid_pts[j])
+		add_tri.call(base_pts[i], mid_pts[j], mid_pts[i])
+		# Upper tapered facets
+		add_tri.call(mid_pts[i], mid_pts[j], top_pts[j])
+		add_tri.call(mid_pts[i], top_pts[j], top_pts[i])
+		# Chiseled peak & base cap
+		add_tri.call(top_pts[i], top_pts[j], apex)
+		add_tri.call(base_pts[j], base_pts[i], bot)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = earth_rock_mat()
+	return mi
+
+
+static func make_earth_slab(kind: String) -> Node3D:
+	# Compact, crisp faceted Avatar earthbending rocks (ONE unified light stone color, never oversized!)
+	var root := Node3D.new()
+	if kind == "heavy":
+		var heavy_r := make_faceted_rock(0.68, 1.25, 0.52, 6)
+		heavy_r.position.y = -0.58
+		root.add_child(heavy_r)
+		return root
+	if kind == "pillar":
+		# Sleek angular stone spike/pillar thrust horizontally
+		var pil := make_faceted_rock(0.28, 0.92, 0.28, 5)
+		pil.rotation_degrees.x = 90.0
+		pil.position.z = -0.45
+		root.add_child(pil)
+		return root
+	# Default light attack: compact jagged faceted stone slab/chunk (matches reference clip size!)
+	var slab := make_faceted_rock(0.36, 0.62, 0.24, 5)
+	slab.position.y = -0.30
+	root.add_child(slab)
+	return root
 
 
 static func make_rock(scene: PackedScene, width: float, height_mult := 1.0) -> Node3D:
@@ -1525,21 +1601,12 @@ static func slash_arc(parent: Node, pos: Vector3, yaw: float, element: int, tilt
 
 
 static func _spawn_real_rock(width: float, height_mult: float) -> Node3D:
-	if rock_scenes.size() > 0:
-		var r := make_rock(rock_scenes[randi() % rock_scenes.size()], width, height_mult)
-		return r
-	# Fallback faceted boulder if no rock scenes are loaded
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(width * 0.85, width * height_mult, width * 0.72)
-	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.50, 0.44, 0.36)
-	mat.roughness = 0.94
-	m.material_override = mat
-	m.position.y = b.size.y * 0.5
+	# ONE unified stylized faceted limestone-gray rock for Earth Surf, Spike Ring, Wave Line & Stomp!
+	var h := width * height_mult
+	var r := make_faceted_rock(width * 0.46, h, width * 0.40, 6)
 	var holder := Node3D.new()
-	holder.add_child(m)
+	holder.set_meta("h", h)
+	holder.add_child(r)
 	return holder
 
 

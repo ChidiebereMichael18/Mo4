@@ -521,23 +521,24 @@ func _alert_nearby_allies(radius := 22.0) -> void:
 				f.set("alerted", true)
 
 
-# ---------- Deciding what to do (Smart Avatar Tactical AI: read player, counter, flank, element styles!) ----------
+# ---------- Deciding what to do (Tiered Avatar AI: Easy = mission foot soldiers; Normal/Hard/Boss = smart masters!) ----------
 func _think(dist: float, d: Dictionary) -> void:
-	# 1. Active defense: react to incoming shots OR break out after taking 2+ hits in a row!
+	var is_smart := (difficulty != Difficulty.EASY or ai_role == "boss")
+	# 1. Active defense: Bosses & skilled fighters react sharply; Easy mission soldiers only occasionally block/dodge
 	var threat = _find_threat()
-	var react_chance := minf(float(d["react"]) + (0.28 if ai_role in ["flanker", "boss"] else 0.18), 0.94)
+	var react_chance := float(d["react"]) if not is_smart else minf(float(d["react"]) + (0.28 if ai_role in ["flanker", "boss"] else 0.16), 0.92)
 	if threat != null and randf() < react_chance:
 		var prefer_guard := 0.70 if (element == EARTH or ai_role == "sentinel") else (0.20 if element == AIR else 0.45)
 		if guard_cd <= 0.0 and randf() < prefer_guard:
 			_guard()
 		elif dodge_cd <= 0.0:
 			_dodge(threat)
-		elif is_on_floor() and jump_cd <= 0.0 and element == AIR:
+		elif is_smart and is_on_floor() and jump_cd <= 0.0 and element == AIR:
 			velocity.y = 9.0
 			jump_cd = 1.4
 		return
 
-	if recent_hits >= 2:
+	if is_smart and recent_hits >= 2:
 		recent_hits = 0
 		if dodge_cd <= 0.0 and (element == AIR or randf() < 0.65):
 			_dodge({"direction": _flat_dir_to_player()})
@@ -547,14 +548,13 @@ func _think(dist: float, d: Dictionary) -> void:
 			_guard()
 			return
 
-	# 2. Read the player's state: punish openings or flank around shields!
+	# 2. Read the player's state (only Captains, Hard AI & Bosses punish openings & counter shields!)
 	var p_guarding: bool = bool(player.get("guarding"))
 	var p_down: bool = bool(player.get("down"))
 	var p_frozen: bool = float(player.get("frozen")) > 0.2
 	var p_vulnerable: bool = p_down or p_frozen
 
-	if p_vulnerable and dist < 30.0:
-		# Player is frozen or knocked down -> press the advantage immediately!
+	if is_smart and p_vulnerable and dist < 30.0:
 		if special_cd <= 0.0 and dist > 7.0:
 			_special()
 			reposition_t = 0.7
@@ -567,8 +567,7 @@ func _think(dist: float, d: Dictionary) -> void:
 			_attack()
 			return
 
-	if p_guarding and dist < 24.0:
-		# Don't waste light shots into a shield: flank wide OR break guard with Heavy/Special!
+	if is_smart and p_guarding and dist < 24.0:
 		if heavy_cd <= 0.0 and randf() < 0.55:
 			_heavy()
 			reposition_t = 0.8
