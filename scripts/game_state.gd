@@ -12,18 +12,18 @@ const ARENAS := [
 ]
 
 const CHARACTERS := [
-	{"name": "Ninja (Air)",          "path": "res://assets/models/Ch24_nonPBR.fbx",              "element": 0},
-	{"name": "Abe (Air)",            "path": "res://assets/characters/abe.fbx",                  "element": 0},
-	{"name": "Kachujin (Water)",     "path": "res://assets/characters/Kachujin G Rosales.fbx",   "element": 1},
-	{"name": "Earth Soldier (Earth)","path": "res://assets/characters/EarthSoldier.fbx",         "element": 2},
-	{"name": "Lola (Earth)",         "path": "res://assets/characters/Lola B Styperek.fbx",      "element": 2},
-	{"name": "Exo Red (Fire)",       "path": "res://assets/characters/exo_red.fbx",              "element": 3},
-	{"name": "Knight D (Fire)",      "path": "res://assets/characters/Knight D Pelegrini.fbx",   "element": 3},
+	{"name": "Zephyr (Air)",       "path": "res://assets/models/Ch24_nonPBR.fbx",              "element": 0},
+	{"name": "Sora (Air)",         "path": "res://assets/characters/abe.fbx",                  "element": 0},
+	{"name": "Neria (Water)",      "path": "res://assets/characters/Kachujin G Rosales.fbx",   "element": 1},
+	{"name": "Bram (Earth)",       "path": "res://assets/characters/EarthSoldier.fbx",         "element": 2},
+	{"name": "Talia (Earth)",      "path": "res://assets/characters/Lola B Styperek.fbx",      "element": 2},
+	{"name": "Kael (Fire)",        "path": "res://assets/characters/exo_red.fbx",              "element": 3},
+	{"name": "Darius (Fire)",      "path": "res://assets/characters/Knight D Pelegrini.fbx",   "element": 3},
 ]
 
-# Official element-to-character assignments for AI fighters & Story Mode enemies
+# Official element-to-character assignments (2 characters per element where available!)
 const ELEMENT_MODELS := {
-	0: ["res://assets/models/Ch24_nonPBR.fbx"],
+	0: ["res://assets/models/Ch24_nonPBR.fbx", "res://assets/characters/abe.fbx"],
 	1: ["res://assets/characters/Kachujin G Rosales.fbx"],
 	2: ["res://assets/characters/EarthSoldier.fbx", "res://assets/characters/Lola B Styperek.fbx"],
 	3: ["res://assets/characters/exo_red.fbx", "res://assets/characters/Knight D Pelegrini.fbx"],

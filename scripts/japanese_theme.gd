@@ -162,27 +162,9 @@ static func apply_daylight(scene: Node, center: Vector3, nation_idx := 0) -> voi
 	_spawn_sakura_petals(root, center)
 
 
-static func _spawn_spirit_aurora(parent: Node3D, center: Vector3) -> void:
-	# Soft shimmering vertical Spirit World aurora curtains arching high across the sunset/twilight sky!
-	var aurora_cols := [Color(0.74, 0.58, 0.98, 0.16), Color(0.98, 0.78, 0.54, 0.14), Color(0.56, 0.84, 0.98, 0.14)]
-	for i in 6:
-		var ang := lerpf(-1.25, 1.25, float(i) / 5.0)
-		var dist := 155.0 + float(i % 2) * 18.0
-		var ribbon := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(54.0, 78.0)
-		ribbon.mesh = pm
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_color = aurora_cols[i % aurora_cols.size()]
-		ribbon.material_override = m
-		ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(ribbon)
-		ribbon.global_position = center + Vector3(sin(ang) * dist, 58.0 + float(i % 2) * 8.0, -cos(ang) * dist)
-		ribbon.rotation_degrees = Vector3(90.0, rad_to_deg(-ang), 0.0)
+static func _spawn_spirit_aurora(_parent: Node3D, _center: Vector3) -> void:
+	# Kept clean — ProceduralSkyMaterial golden-peach twilight gradient looks crisper without flat sky planes!
+	pass
 
 
 # ---------- Moonlit Ancient Chinese / Japanese Night Mode (Story Mode) ----------

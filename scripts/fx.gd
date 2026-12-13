@@ -14,7 +14,8 @@ const MAX_DEBRIS := 20
 static var fire_scene: PackedScene      # your fireball scene: its real flames are reused
 static var water_mat: Material          # the water stream material
 static var rock_scenes: Array = []      # boulder model for thrown Earth shots
-static var big_rock_scene: PackedScene  # Big Rock 1B monolith for Earth Shield, Heavy & Special
+static var big_rock_scene: PackedScene  # Big Rock 1B monolith for Earth Shield & Heavy
+static var moon_rock_scene: PackedScene # Moon Rock sculpted organic rock for Light, Stomp & Surf
 
 
 static func setup(elements: Array, defenses: Array) -> void:
@@ -27,12 +28,16 @@ static func setup(elements: Array, defenses: Array) -> void:
 			water_mat = sm.material_override
 		w.free()
 	rock_scenes.clear()
+	if ResourceLoader.exists("res://assets/rocks/moon_rock_03_1k.gltf"):
+		moon_rock_scene = load("res://assets/rocks/moon_rock_03_1k.gltf")
 	if ResourceLoader.exists("res://assets/rocks/scene.gltf"):
 		var b_ps: PackedScene = load("res://assets/rocks/scene.gltf")
 		if b_ps != null:
 			rock_scenes.append(b_ps)
 	if ResourceLoader.exists("res://assets/rocks/big_rock_1b/scene.gltf"):
 		big_rock_scene = load("res://assets/rocks/big_rock_1b/scene.gltf")
+	if rock_scenes.is_empty() and moon_rock_scene != null:
+		rock_scenes.append(moon_rock_scene)
 	if rock_scenes.is_empty() and big_rock_scene != null:
 		rock_scenes.append(big_rock_scene)
 
@@ -586,6 +591,136 @@ static func _dark_rock_mat() -> StandardMaterial3D:
 	return mat
 
 
+static func earth_heavy_wave(parent: Node, origin: Vector3, aim: Vector3, shooter: Node, dmg_mult := 1.0) -> void:
+	# Earth Heavy (H - Leg Sweep): wide 3-lane crescent rupture of rising ground rocks that launches & knocks down!
+	if parent == null or not parent.is_inside_tree():
+		return
+	var flat := Vector3(aim.x, 0.0, aim.z)
+	flat = flat.normalized() if flat.length() > 0.05 else Vector3.FORWARD
+	var side := flat.cross(Vector3.UP).normalized()
+	var tree := parent.get_tree()
+	var team := -9
+	if is_instance_valid(shooter):
+		team = int(shooter.get_meta("team", -9))
+	if is_instance_valid(shooter) and shooter.has_node("/root/Audio"):
+		shooter.get_node("/root/Audio").call("sfx", "earth2", origin, 1.0, 0.06, 1.3)
+	ring(parent, origin + Vector3(0.0, 0.08, 0.0), Color(0.78, 0.76, 0.72, 0.72), 3.4, 0.28)
+
+	var hit_set := {}
+	var rows := 5
+	for i in rows:
+		var idx: int = i
+		tree.create_timer(float(idx) * 0.055).timeout.connect(func():
+			if not is_instance_valid(parent) or not parent.is_inside_tree():
+				return
+			var dist := 2.2 + float(idx) * 2.5
+			var spread := 1.4 + float(idx) * 0.55
+			for lane_val in [-1.0, 0.0, 1.0]:
+				var lane: float = float(lane_val)
+				var pt := origin + flat * dist + side * (lane * spread)
+				var w := lerpf(0.90, 1.45, float(idx) / float(rows - 1)) * (1.1 if lane == 0.0 else 0.85)
+				var hm := lerpf(1.05, 1.50, float(idx) / float(rows - 1))
+				var rock := _spawn_real_rock(w, hm)
+				var rh: float = float(rock.get_meta("h", 1.3))
+				parent.add_child(rock)
+				rock.global_position = Vector3(pt.x, origin.y - rh, pt.z)
+				rock.rotation = Vector3(randf_range(-0.18, 0.18), atan2(flat.x, flat.z) + lane * 0.25, randf_range(-0.18, 0.18))
+				var tw := rock.create_tween()
+				tw.tween_property(rock, "global_position:y", origin.y - 0.10, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_interval(0.38)
+				tw.tween_property(rock, "global_position:y", origin.y - rh - 0.2, 0.22)
+				tw.tween_callback(rock.queue_free)
+
+			var row_center := origin + flat * dist
+			for f in tree.get_nodes_in_group("fighters"):
+				if f == shooter or not is_instance_valid(f) or f.get("dead") or hit_set.has(f):
+					continue
+				if int(f.get_meta("team", -1)) == team:
+					continue
+				var off: Vector3 = f.global_position - row_center
+				off.y = 0.0
+				if off.length() <= spread + 1.6:
+					hit_set[f] = true
+					f.set_meta("hit_element", 2)
+					f.set_meta("hit_light", false)
+					if f is CharacterBody3D:
+						(f as CharacterBody3D).velocity.y = maxf((f as CharacterBody3D).velocity.y, 7.2)
+					f.take_damage(18.0 * dmg_mult, flat * 4.2)
+					if f.has_method("knock_down"):
+						f.knock_down(flat)
+		)
+
+
+static func earth_prison(target: Node3D, duration := 4.0) -> Node3D:
+	# Neck-High Rock Encase: sculpted limestone slabs erupt around the target up to their neck (head sticks out!),
+	# holding them trapped until time expires OR a kick/hit SHATTERS the stone!
+	if target == null or not is_instance_valid(target) or not target.is_inside_tree():
+		return null
+	var old_p = target.get_meta("earth_prison", null)
+	if old_p != null and is_instance_valid(old_p):
+		(old_p as Node).queue_free()
+
+	var holder := Node3D.new()
+	holder.name = "EarthPrison"
+	target.add_child(holder)
+
+	# 4 overlapping sculpted stone shells wrapping legs, torso & arms cleanly up to neck height (~1.40m)
+	var rock_src: PackedScene = big_rock_scene if big_rock_scene != null else moon_rock_scene
+	for i in 4:
+		var ang := TAU * float(i) / 4.0 + 0.4
+		var r: Node3D
+		if rock_src != null:
+			r = make_rock(rock_src, 0.92, 1.42)
+			apply_earth_rock_color(r)
+		else:
+			r = make_faceted_rock(0.55, 1.42, 0.55, 6)
+		r.position = Vector3(cos(ang) * 0.22, -0.05, sin(ang) * 0.22)
+		r.rotation.y = ang + randf_range(-0.3, 0.3)
+		holder.add_child(r)
+
+	holder.position.y = -1.55
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "position:y", 0.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	target.set_meta("earth_prison", holder)
+	ring(target.get_parent(), target.global_position + Vector3(0.0, 0.08, 0.0), Color(0.78, 0.76, 0.72, 0.85), 2.6, 0.32)
+
+	target.get_tree().create_timer(duration).timeout.connect(func():
+		if is_instance_valid(holder):
+			shatter_earth_prison(target, Vector3.ZERO)
+	)
+	return holder
+
+
+static func shatter_earth_prison(target: Node3D, push_dir := Vector3.ZERO) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	var p = target.get_meta("earth_prison", null)
+	if p == null or not is_instance_valid(p):
+		target.set_meta("earth_prison", null)
+		return false
+	target.set_meta("earth_prison", null)
+	(p as Node).queue_free()
+	var par := target.get_parent()
+	if par != null and par.is_inside_tree():
+		var pos := target.global_position + Vector3(0.0, 0.95, 0.0)
+		burst(par, pos, 2, true, 0, true)
+		ring(par, target.global_position + Vector3(0.0, 0.1, 0.0), Color(0.84, 0.82, 0.78, 0.9), 3.4, 0.30)
+		# Burst of flying angular limestone chunks when shattered!
+		for i in 6:
+			var ch := _spawn_real_rock(randf_range(0.32, 0.52), randf_range(0.7, 1.0))
+			par.add_child(ch)
+			ch.global_position = pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.4, 0.4), randf_range(-0.35, 0.35))
+			var out_v := Vector3(randf_range(-1.0, 1.0), randf_range(0.4, 1.2), randf_range(-1.0, 1.0)).normalized()
+			if push_dir.length() > 0.1:
+				out_v = (out_v + push_dir.normalized() * 1.4).normalized()
+			var ctw := ch.create_tween().set_parallel(true)
+			ctw.tween_property(ch, "global_position", ch.global_position + out_v * randf_range(2.2, 4.4) + Vector3(0.0, -0.7, 0.0), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			ctw.tween_property(ch, "rotation", Vector3(randf() * TAU, randf() * TAU, randf() * TAU), 0.45)
+			ctw.tween_property(ch, "scale", Vector3.ONE * 0.05, 0.25).set_delay(0.22)
+			ctw.chain().tween_callback(ch.queue_free)
+	return true
+
+
 static func earth_stomp_trail(parent: Node, origin: Vector3, aim: Vector3, shooter: Node, dmg_mult := 1.0) -> void:
 	# Avatar Seismic Stomp: a rolling floor trail of 10 jagged rocks erupting sequentially out of the ground,
 	# knocking down and pushing back every enemy in its path!
@@ -611,10 +746,10 @@ static func earth_stomp_trail(parent: Node, origin: Vector3, aim: Vector3, shoot
 				return
 			var dist := 2.4 + float(idx) * 2.45
 			var pt := origin + flat * dist + side * randf_range(-0.35, 0.35)
-			var w := lerpf(0.75, 1.35, float(idx) / float(steps - 1))
-			var h_m := lerpf(1.25, 2.25, float(idx) / float(steps - 1))
-			var rock := make_faceted_rock(w, h_m, w * 0.82)
-			var rh := h_m
+			var w := lerpf(0.95, 1.65, float(idx) / float(steps - 1))
+			var h_m := lerpf(1.05, 1.55, float(idx) / float(steps - 1))
+			var rock := _spawn_real_rock(w, h_m)
+			var rh: float = float(rock.get_meta("h", 1.6))
 			parent.add_child(rock)
 			rock.global_position = Vector3(pt.x, origin.y - rh * 0.85, pt.z)
 			rock.rotation = Vector3(randf_range(-0.18, 0.18), atan2(flat.x, flat.z) + randf_range(-0.4, 0.4), randf_range(-0.18, 0.18))
@@ -700,25 +835,39 @@ static func make_faceted_rock(rx: float, height: float, rz: float, sides := 6) -
 	return mi
 
 
+static func apply_earth_rock_color(node: Node) -> void:
+	var mat := earth_rock_mat()
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi != null:
+			mi.material_override = mat
+
+
 static func make_earth_slab(kind: String) -> Node3D:
-	# Compact, crisp faceted Avatar earthbending rocks (ONE unified light stone color, never oversized!)
+	# Uses the real sculpted 3D rock models (Moon Rock for Light, Big Rock 1B for Heavy) recolored to ONE unified stone color!
 	var root := Node3D.new()
 	if kind == "heavy":
-		var heavy_r := make_faceted_rock(0.68, 1.25, 0.52, 6)
-		heavy_r.position.y = -0.58
-		root.add_child(heavy_r)
+		var src: PackedScene = big_rock_scene if big_rock_scene != null else moon_rock_scene
+		if src != null:
+			var r := make_rock(src, 1.25, 1.05)
+			apply_earth_rock_color(r)
+			r.position.y = -float(r.get_meta("h", 1.2)) * 0.45
+			root.add_child(r)
+			return root
+	var light_src: PackedScene = moon_rock_scene if moon_rock_scene != null else (rock_scenes[0] if rock_scenes.size() > 0 else big_rock_scene)
+	if light_src != null:
+		var w := 0.78 if kind == "pillar" else 0.66
+		var hm := 1.15 if kind == "pillar" else 0.92
+		var r := make_rock(light_src, w, hm)
+		apply_earth_rock_color(r)
+		r.position.y = -float(r.get_meta("h", 0.7)) * 0.45
+		if kind == "pillar":
+			r.scale = Vector3(0.82, 0.85, 1.38)
+		root.add_child(r)
 		return root
-	if kind == "pillar":
-		# Sleek angular stone spike/pillar thrust horizontally
-		var pil := make_faceted_rock(0.28, 0.92, 0.28, 5)
-		pil.rotation_degrees.x = 90.0
-		pil.position.z = -0.45
-		root.add_child(pil)
-		return root
-	# Default light attack: compact jagged faceted stone slab/chunk (matches reference clip size!)
-	var slab := make_faceted_rock(0.36, 0.62, 0.24, 5)
-	slab.position.y = -0.30
-	root.add_child(slab)
+	var fallback := make_faceted_rock(0.36, 0.62, 0.24, 5)
+	fallback.position.y = -0.30
+	root.add_child(fallback)
 	return root
 
 
@@ -1601,12 +1750,17 @@ static func slash_arc(parent: Node, pos: Vector3, yaw: float, element: int, tilt
 
 
 static func _spawn_real_rock(width: float, height_mult: float) -> Node3D:
-	# ONE unified stylized faceted limestone-gray rock for Earth Surf, Spike Ring, Wave Line & Stomp!
+	# Real sculpted 3D Moon Rock / Big Rock recolored to ONE unified warm limestone-gray (ZERO cones!)
+	var src: PackedScene = moon_rock_scene if moon_rock_scene != null else (big_rock_scene if big_rock_scene != null else (rock_scenes[0] if rock_scenes.size() > 0 else null))
+	if src != null:
+		var r := make_rock(src, width, height_mult)
+		apply_earth_rock_color(r)
+		return r
 	var h := width * height_mult
-	var r := make_faceted_rock(width * 0.46, h, width * 0.40, 6)
+	var fallback := make_faceted_rock(width * 0.46, h, width * 0.40, 6)
 	var holder := Node3D.new()
 	holder.set_meta("h", h)
-	holder.add_child(r)
+	holder.add_child(fallback)
 	return holder
 
 
@@ -1973,14 +2127,20 @@ static func sky_strike(parent: Node, pos: Vector3, shooter: Node, dmg: float, ra
 	tw.tween_callback(l.queue_free)
 	if shooter != null and shooter.has_node("/root/Audio"):
 		shooter.get_node("/root/Audio").call("sfx", "lightning", pos, 0.0, 0.06, 2.2)
-	explode(parent, pos, radius, dmg, 3, shooter, false)
+	explode(parent, pos, radius, dmg, 3, shooter, true)
 	for f in tree.get_nodes_in_group("fighters"):
 		if f == shooter or f.get("dead") or not Teams.is_enemy(shooter, f) or not (f is Node3D):
 			continue
-		var off: Vector3 = (f as Node3D).global_position - pos
+		var fn := f as Node3D
+		var off: Vector3 = fn.global_position - pos
 		off.y = 0.0
-		if off.length() <= radius and f.has_method("freeze"):
-			f.freeze(1.0, false)
+		if off.length() <= radius:
+			var push := off.normalized() if off.length() > 0.05 else Vector3.FORWARD
+			if fn.get("model") != null:
+				shock_fx(fn, fn.get("model"), 0.85)
+			if fn.has_method("knock_down"):
+				fn.set("down_immune", 0.0)
+				fn.call("knock_down", push)
 
 
 static func lightning_charge(model: Node3D, duration := 0.85) -> void:
@@ -2110,15 +2270,20 @@ static func lightning_bolt(parent: Node, start: Vector3, end: Vector3, shooter: 
 	ring(parent, start, Color(0.35, 0.88, 1.0, 0.92), 2.8, 0.26)
 	ring(parent, end, Color(0.55, 0.92, 1.0, 0.95), 4.6, 0.32)
 	explode(parent, end, 4.4, damage, 3, shooter, true)
-	# Shock enemies in impact radius & chain lightning to another nearby enemy!
+	# Blast every enemy hit by lightning off their feet (guaranteed knockdown + crackling electric sparks) & chain to another!
 	var primary_hit: Node3D = null
+	var bolt_dir := (end - start).normalized()
 	for f in tree.get_nodes_in_group("fighters"):
 		if f == shooter or f.get("dead") or not Teams.is_enemy(shooter, f) or not (f is Node3D):
 			continue
-		if (f as Node3D).global_position.distance_to(end) <= 4.6:
-			primary_hit = f as Node3D
-			if f.has_method("freeze"):
-				f.freeze(1.1, false)
+		var fn := f as Node3D
+		if fn.global_position.distance_to(end) <= 4.6:
+			primary_hit = fn
+			if fn.get("model") != null:
+				shock_fx(fn, fn.get("model"), 0.95)
+			if fn.has_method("knock_down"):
+				fn.set("down_immune", 0.0)
+				fn.call("knock_down", bolt_dir)
 	if primary_hit != null:
 		chain_lightning(parent, primary_hit, shooter, damage * 0.5, 10.0)
 	hit_stop(tree, 0.06)

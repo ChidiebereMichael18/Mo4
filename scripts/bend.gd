@@ -142,6 +142,9 @@ static func spawn(shooter: Node3D, scene: PackedScene, element: int, aim: Vector
 	p.lifetime = float(s.get("range", RANGE)) / spd
 	p.knockdown = s.get("knockdown", false)
 	p.explode_radius = s.get("explode", 0.0)
+	p.pass_walls = bool(s.get("pass_walls", false))
+	if "freeze_on_hit" in p:
+		p.freeze_on_hit = float(s.get("freeze_on_hit", 0.0))
 	p.direction = aim
 	p.shooter = shooter
 	p.target = target
@@ -169,17 +172,19 @@ static func spawn(shooter: Node3D, scene: PackedScene, element: int, aim: Vector
 		if spin != null:
 			for c in spin.get_children():
 				c.queue_free()
-			var slab := Fx.make_earth_slab("heavy" if p.knockdown else kind)
+			var slab_kind := "heavy" if (p.knockdown or kind == "wall_rock") else kind
+			var slab := Fx.make_earth_slab(slab_kind)
 			spin.add_child(slab)
 
-	# Earth tears dramatically UP out of the ground in front of your stance (just like the Avatar show/movie!)
-	if element == EARTH and on_floor:
+	# Earth tears dramatically UP out of the ground in front of your stance (skipped when punching a rock straight out of your Earth Wall!)
+	var skip_rise := bool(s.get("no_rise", false))
+	if element == EARTH and on_floor and not skip_rise:
 		var flat := Vector3(aim.x, 0.0, aim.z).normalized()
 		p.rise_time = 0.28
 		p.rise_height = 1.45
 		start = Vector3(shooter.global_position.x, floor_y, shooter.global_position.z) + flat * 1.85
 		Fx.ring(shooter.get_parent(), start + Vector3(0.0, 0.06, 0.0), Color(0.58, 0.48, 0.34, 0.72), 1.6, 0.26)
-	elif element == WATER and on_floor:
+	elif element == WATER and on_floor and not skip_rise:
 		var flat := Vector3(aim.x, 0.0, aim.z).normalized()
 		p.rise_time = 0.16
 		p.rise_height = maxf(start.y - floor_y, 0.8)

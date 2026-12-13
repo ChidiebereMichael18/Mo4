@@ -130,7 +130,10 @@ var light_cd := 0.0
 var heavy_cd := 0.0
 var air_shot_cd := 0.0
 var fire_special_idx := 0
-var water_special_idx := 0        # fire special cycles: 0 Lightning, 1 Stream, 2 Rocket
+var water_special_idx := 0
+var earth_special_idx := 0
+var _idle_swap_t := 0.0
+var _idle_idx := 0        # fire special cycles: 0 Lightning, 1 Stream, 2 Rocket
 var knock := Vector3.ZERO        # push from hits, fades out by itself
 var inv := 0.0                   # invulnerable time left (dodge)
 var dodge_cd := 0.0
@@ -213,9 +216,22 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _retarget_anim_tracks(a: Animation, lock_root_xz := false) -> void:
-	# Normalize Mixamo FBX track paths (e.g. "Armature/Skeleton3D:mixamorig_Hips" -> "Skeleton3D:mixamorig_Hips")
-	# so freshly dropped FBX clips ALWAYS animate the character's Skeleton3D cleanly!
+func _get_ref_hips_y() -> float:
+	# Returns this character's true standing Hips Y-height from their built-in idle/run clip
+	for ref_name in ["idle", "run"]:
+		if anim != null and anim.has_animation(ref_name):
+			var ra := anim.get_animation(ref_name)
+			for ti in ra.get_track_count():
+				if ra.track_get_type(ti) == Animation.TYPE_POSITION_3D:
+					var sub := String(ra.track_get_path(ti).get_concatenated_subnames()).to_lower()
+					if sub.ends_with("hips") and ra.track_get_key_count(ti) > 0:
+						var v: Vector3 = ra.track_get_key_value(ti, 0)
+						return v.y
+	return 0.95
+
+
+func _retarget_anim_tracks(a: Animation, lock_root_xz := false, ref_hips_y := -1.0) -> void:
+	# Normalize Mixamo FBX track paths & Hips height so freshly dropped FBX clips NEVER sink into the floor or float!
 	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	var skel_name := String(skel.name) if skel != null else "Skeleton3D"
 	for ti in a.get_track_count():
@@ -228,14 +244,18 @@ func _retarget_anim_tracks(a: Animation, lock_root_xz := false) -> void:
 			if skel.find_bone(alt) != -1:
 				sub = alt
 		a.track_set_path(ti, NodePath(skel_name + ":" + sub))
-		# Strip Mixamo XZ root-motion drift on Hips so animations never snap/teleport backwards on landing!
-		if lock_root_xz and a.track_get_type(ti) == Animation.TYPE_POSITION_3D and sub.to_lower().ends_with("hips"):
+		# Strip Mixamo XZ root-motion drift AND align Hips Y-height to this character's standing height!
+		if a.track_get_type(ti) == Animation.TYPE_POSITION_3D and sub.to_lower().ends_with("hips"):
 			var kcount := a.track_get_key_count(ti)
 			if kcount > 0:
 				var first_v: Vector3 = a.track_get_key_value(ti, 0)
+				var y_shift := (ref_hips_y - first_v.y) if ref_hips_y > 0.0 else 0.0
 				for ki in kcount:
 					var kv: Vector3 = a.track_get_key_value(ti, ki)
-					a.track_set_key_value(ti, ki, Vector3(first_v.x, kv.y, first_v.z))
+					var nx := first_v.x if lock_root_xz else kv.x
+					var nz := first_v.z if lock_root_xz else kv.z
+					var ny := maxf(kv.y + y_shift, 0.35)
+					a.track_set_key_value(ti, ki, Vector3(nx, ny, nz))
 
 
 static var _extra_anim_cache := {}
@@ -259,13 +279,17 @@ func _load_extra_anims() -> void:
 		["runningKick", ["res://assets/models/anims/runningKick.res", "res://assets/models/runningKick.fbx"], Animation.LOOP_NONE],
 		["twoHands", ["res://assets/models/anims/twoHands.res", "res://assets/models/TwoHands.fbx"], Animation.LOOP_NONE],
 		["waterIdle", ["res://assets/models/anims/waterIdle.res", "res://assets/models/waterIdle.fbx"], Animation.LOOP_LINEAR],
+		["earthFreeze", ["res://assets/models/anims/earthFreeze.res", "res://assets/models/EarthFreeze.fbx"], Animation.LOOP_NONE],
+		["earthTrail", ["res://assets/models/anims/earthTrail.res", "res://assets/models/EarthTrail.fbx"], Animation.LOOP_NONE],
+		["fightIdle1", ["res://assets/models/anims/fightIdle1.res", "res://assets/models/FightIdle1.fbx"], Animation.LOOP_LINEAR],
+		["fightIdle2", ["res://assets/models/anims/fightIdle2.res", "res://assets/models/FightIdle2.fbx"], Animation.LOOP_LINEAR],
 	]
 	for item in extras:
 		var clip_name: String = str(item[0])
 		if lib.has_animation(clip_name):
 			continue
 		var loop_m: Animation.LoopMode = item[2]
-		var lock_xz := (clip_name in ["flyingDodge", "flyingKick", "stomp", "punch2", "water1", "water2", "flyingLeg", "roundhouseKick", "legSweep", "runningKick", "twoHands", "waterIdle"])
+		var lock_xz := (clip_name in ["flyingDodge", "flyingKick", "stomp", "punch2", "water1", "water2", "flyingLeg", "roundhouseKick", "legSweep", "runningKick", "twoHands", "waterIdle", "earthFreeze", "earthTrail", "fightIdle1", "fightIdle2"])
 		if not _extra_anim_cache.has(clip_name):
 			var found: Animation = null
 			var paths: Array = item[1]
@@ -296,7 +320,8 @@ func _load_extra_anims() -> void:
 		if cached != null:
 			var dup := cached.duplicate() as Animation
 			dup.loop_mode = loop_m
-			_retarget_anim_tracks(dup, lock_xz)
+			var ref_y := _get_ref_hips_y()
+			_retarget_anim_tracks(dup, lock_xz, ref_y)
 			lib.add_animation(clip_name, dup)
 	anim.stop()
 	if anim.has_animation_library(""):
@@ -324,7 +349,7 @@ func _apply_selected_character() -> void:
 	if new_char == null:
 		return
 	new_char.name = "Character"
-	new_char.position.y = 0.16
+	new_char.position.y = 0.0
 	model.add_child(new_char)
 	# Point Anim.root_node directly at the parent of Skeleton3D & clear mixer caches so animations never T-pose!
 	var skel: Skeleton3D = new_char.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -1390,8 +1415,9 @@ func _dodge() -> void:
 	if dead or down or guarding or _lifted() or dodge_cd > 0.0 or flip_busy or frozen > 0.0:
 		return
 	var input := Input.get_vector("left", "right", "forward", "back")
+	var has_move := input.length() > 0.1
 	var cam_basis := Basis(Vector3.UP, cam_yaw)
-	var dir := cam_basis * Vector3(input.x, 0.0, input.y) if input.length() > 0.1 else _facing()
+	var dir := cam_basis * Vector3(input.x, 0.0, input.y) if has_move else _facing()
 	dir.y = 0.0
 	if dir.length() < 0.05:
 		dir = _facing()
@@ -1409,12 +1435,12 @@ func _dodge() -> void:
 	var roll_clip := _clip(["flyingDodge", "flip"])
 	var use_twirl := (roll_clip == "flyingDodge")
 	var ra: Animation = anim.get_animation(roll_clip) if roll_clip != "" else null
-	var clip_spd := 1.35 if use_twirl else 1.4
+	var clip_spd := 1.45 if use_twirl else 1.4
 	var skip_t := minf(0.24, ra.length * 0.18) if (use_twirl and ra != null) else 0.0
-	var dur := clampf(((ra.length if ra != null else 0.5) - skip_t) / clip_spd, 0.35, 1.25)
+	var dur := clampf(((ra.length if ra != null else 0.5) - skip_t) / clip_spd, 0.35, 0.95)
 
-	# Pure in-place butterfly twirl — zero forced sliding before or during the flip, and zero snap-back on landing!
-	dodge_vec = Vector3.ZERO if use_twirl else dir * dodge_speed
+	# Move + Q (e.g. W + Q): acrobatic moving somersault dash in your movement direction! Standing Q: nimble twirl in place.
+	dodge_vec = (dir * dodge_speed) if has_move else Vector3.ZERO
 	dodge_t = dur if use_twirl else dodge_duration
 	inv = dodge_t + 0.12
 	dodge_cd = dodge_cooldown
@@ -1661,7 +1687,33 @@ func _combo_step() -> void:
 		_combo_step()
 
 
+func _try_punch_earth_wall() -> bool:
+	# Aim at ANY individual pillar in your Earth Wall and punch JUST that rock straight at your target!
+	var aim := _aim_direction()
+	for w in get_tree().get_nodes_in_group("shields"):
+		if not is_instance_valid(w) or not w.has_method("pick_and_pluck_pillar"):
+			continue
+		if w.get("owner_node") != self:
+			continue
+		var res: Dictionary = w.call("pick_and_pluck_pillar", global_position, aim, 7.5)
+		if not res.is_empty():
+			var rock_pos: Vector3 = res["pos"]
+			var shot_aim := _smart_aim(rock_pos)
+			Fx.ring(get_parent(), rock_pos, Color(0.78, 0.76, 0.72, 0.8), 2.2, 0.24)
+			_shoot(shot_aim, rock_pos, 1.0, 1.0, 0, {
+				"kind": "wall_rock", "speed": 34.0, "damage": 18.0, "knockback": 4.8,
+				"knockdown": true, "no_rise": true, "pass_walls": true, "scale": 1.05
+			})
+			add_shake(0.16)
+			return true
+	return false
+
+
 func _step_hit(step: Dictionary, is_last: bool) -> void:
+	if element == EARTH and _try_punch_earth_wall():
+		if is_last:
+			light_cd = 0.24
+		return
 	var origin := hand.global_position if step["from"] == "hand" else _foot_pos()
 	var st := Bend.step_style(step, element)
 	var pat: String = st["pat"]
@@ -1714,9 +1766,12 @@ func _heavy_hit() -> void:
 		Fx.ice_wave_line(get_parent(), Vector3(global_position.x, floor_y, global_position.z), aim, self, 9, 2.45)
 		add_shake(0.20)
 		return
+	if element == EARTH:
+		# Earth Heavy (H - Leg Sweep): wide 3-lane rising ground rock rupture wave that launches & knocks down!
+		Fx.earth_heavy_wave(get_parent(), Vector3(global_position.x, floor_y, global_position.z), aim, self, 1.0)
+		add_shake(0.22)
+		return
 	_shoot(aim, origin, float(Bend.HEAVY["dmg"]), float(Bend.HEAVY["size"]), 0, Bend.HEAVY_STYLE[element])
-	if element == EARTH and is_on_floor():
-		Fx.earth_wave_line(get_parent(), Vector3(global_position.x, floor_y, global_position.z), aim, self, 6, 2.5)
 	add_shake(0.18)
 
 
@@ -1830,7 +1885,7 @@ func _flow_burst() -> void:
 	heavy_cd = 0.0
 	wall_cd = 0.0
 	dodge_cd = 0.0
-	_show_toast("AVATAR FLOW!", Color(1.0, 0.94, 0.48))
+	_show_toast("ELEMENTAL FLOW!", Color(1.0, 0.94, 0.48))
 	add_shake(0.30)
 	for el in 4:
 		Fx.slash_arc(get_parent(), global_position + Vector3(0, 1.0 + el * 0.15, 0), model.rotation.y + el * PI * 0.5, el, 14.0, 2.2)
@@ -1890,8 +1945,13 @@ func _special() -> void:
 			else:
 				_water_move(_water_freeze)
 		EARTH:
-			special_cd = 8.0
-			_earth_stone_crush()
+			special_cd = 7.5
+			var emode := earth_special_idx % 2
+			earth_special_idx += 1
+			if emode == 0:
+				_earth_rock_prison()
+			else:
+				_earth_stone_crush()
 		FIRE:
 			special_cd = 6.0
 			var mode := fire_special_idx % 3
@@ -2042,15 +2102,16 @@ func _water_ring_barrage() -> void:
 
 
 func _water_freeze() -> void:
-	var pos := _target_point(25.0)
-	var e := _nearest_enemy()
-	pos.y = e.global_position.y if e != null else floor_y
+	# Surging Flush of Water that flash-freezes into jagged Ice the instant it touches an enemy!
+	var origin := hand.global_position if hand != null else _chest_pos()
+	var aim := _smart_aim(origin)
 	if has_node("/root/Audio"):
-		get_node("/root/Audio").call("sfx", "water", pos, 0.0, 0.06, 1.4)
-	Fx.ring(get_parent(), pos + Vector3(0, 0.08, 0), Color(0.14, 0.72, 0.98, 0.75), 2.8, 0.35)
-	Zone.create(get_parent(), pos, self, WATER, {
-		"delay": 0.35, "duration": 1.4, "radius": 2.6, "height": 5.2,
-		"start_damage": 14.0, "freeze_time": 3.0, "rise_visual": true}, Fx.water_geyser_special())
+		get_node("/root/Audio").call("sfx", "water", origin, 0.8, 0.05, 1.4)
+	Fx.ring(get_parent(), origin, Color(0.18, 0.76, 1.0, 0.8), 2.2, 0.26)
+	_shoot(aim, origin, 1.0, 1.65, 0, {
+		"kind": "whip", "speed": 34.0, "damage": 14.0, "knockback": 2.2,
+		"homing": 2.6, "freeze_on_hit": 3.4, "no_rise": true
+	})
 	add_shake(0.16)
 
 
@@ -2061,17 +2122,53 @@ func _fire_rocket() -> void:
 	add_shake(0.18)
 
 
-# Earth Special (K): Full Seismic Stomp -> rolling floor trail of jagged rocks that pushes & knocks down enemies!
+# Earth Special 1 (K): Neck-High Rock Prison! Traps enemy in solid stone up to their neck — kick/hit to SHATTER!
+func _earth_rock_prison() -> void:
+	var aim := _aim_direction()
+	var target: Node3D = lock_target if _lock_ok() else _front_target(32.0, 0.55)
+	if target == null:
+		target = _nearest_enemy()
+	var do_trap := func():
+		if target != null and is_instance_valid(target) and not target.get("dead") and global_position.distance_to(target.global_position) <= 34.0:
+			var tpos := target.global_position
+			# Quick ground crack pulse racing from your stomp to the target
+			var steps := 5
+			for i in steps:
+				var pt := global_position.lerp(tpos, float(i + 1) / float(steps))
+				pt.y = tpos.y + 0.08
+				Fx.ring(get_parent(), pt, Color(0.78, 0.76, 0.72, 0.65), 1.4, 0.22)
+			if target.has_method("encase_in_rock"):
+				target.call("encase_in_rock", 4.2)
+			elif target.has_method("freeze"):
+				target.call("freeze", 4.2)
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").call("sfx", "earth2", tpos, 1.5, 0.05, 1.4)
+			_show_toast("ROCK PRISON!", Color(0.86, 0.84, 0.76))
+			add_shake(0.24)
+		else:
+			Fx.earth_stomp_trail(get_parent(), Vector3(global_position.x, floor_y, global_position.z), aim, self, 1.0)
+			add_shake(0.22)
+
+	var ef_clip := _clip(["earthFreeze", "stomp"])
+	if ef_clip != "":
+		var s_len := anim.get_animation(ef_clip).length
+		await _run_move(ef_clip, 0.0, s_len, [[s_len * 0.48, do_trap]], 1.25)
+	else:
+		do_trap.call()
+
+
+# Earth Special 2 (K): Full Earth Trail -> rolling floor trail of sculpted rocks that pushes & knocks down enemies!
 func _earth_stone_crush() -> void:
 	var aim := _aim_direction()
 	model.rotation.y = atan2(aim.x, aim.z)
-	if anim.has_animation("stomp"):
-		var s_len := anim.get_animation("stomp").length
-		var impact_t := s_len * 0.50
-		await _run_move("stomp", 0.0, s_len, [[impact_t, func():
+	var et_clip := _clip(["earthTrail", "stomp"])
+	if et_clip != "":
+		var s_len := anim.get_animation(et_clip).length
+		var impact_t := s_len * 0.48
+		await _run_move(et_clip, 0.0, s_len, [[impact_t, func():
 			Fx.earth_stomp_trail(get_parent(), Vector3(global_position.x, floor_y, global_position.z), aim, self, 1.0)
 			add_shake(0.24)
-		]], 1.35)
+		]], 1.25)
 	else:
 		var c := _earth_cast_clip()
 		if c[0] != "":
@@ -2405,7 +2502,19 @@ func _update_animation() -> void:
 			anim.speed_scale = run_spd
 	else:
 		anim.speed_scale = 1.0
-		_play("idle", 0.14, 0.0, 1.0)
+		_idle_swap_t -= get_physics_process_delta_time()
+		var idles: Array = []
+		if anim.has_animation("fightIdle1"):
+			idles.append("fightIdle1")
+		if anim.has_animation("fightIdle2"):
+			idles.append("fightIdle2")
+		if not idles.is_empty():
+			if _idle_swap_t <= 0.0:
+				_idle_swap_t = randf_range(4.2, 6.8)
+				_idle_idx = (_idle_idx + 1) % idles.size()
+			_play(str(idles[_idle_idx % idles.size()]), 0.22, 0.0, 1.0)
+		else:
+			_play("idle", 0.14, 0.0, 1.0)
 
 
 func _start_flip() -> void:

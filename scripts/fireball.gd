@@ -13,6 +13,7 @@ var element := -1       # 0 air, 1 water, 2 earth, 3 fire
 var variant := 0        # 1 = ice (water) or blue fire; decides the debris left behind
 var knockdown := false  # heavy hit: knocks the target down
 var explode_radius := 0.0   # above 0 = explodes on impact (rocket)
+var freeze_on_hit := 0.0    # above 0 = Water Flush turns into solid Ice Prison on contact!
 var hit_scene: PackedScene  # kept so older code still works
 var hit_color := Color.WHITE
 var rise_time := 0.0    # above 0 = comes up out of the ground first (earth, water)
@@ -122,7 +123,12 @@ func _apply_hit_to(hit_node: Node) -> bool:
 
 	hit_node.set_meta("hit_element", element)
 	hit_node.take_damage(damage, direction * knockback)
-	if knockdown and hit_node.has_method("knock_down"):
+	if freeze_on_hit > 0.0 and hit_node.has_method("freeze"):
+		hit_node.freeze(freeze_on_hit)
+		Fx.ring(get_parent(), hit_node.global_position + Vector3(0.0, 0.12, 0.0), Color(0.75, 0.94, 1.0, 0.92), 2.8, 0.30)
+		if has_node("/root/Audio"):
+			get_node("/root/Audio").call("sfx", "iceFreeze", global_position, 1.0, 0.05, 1.2)
+	elif knockdown and hit_node.has_method("knock_down"):
 		hit_node.knock_down(direction)
 		Fx.hit_stop(get_tree(), 0.05)
 	_spawn_hit()

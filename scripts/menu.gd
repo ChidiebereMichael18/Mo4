@@ -520,11 +520,11 @@ func _build_story() -> void:
 
 	box.add_child(UiKit.divider(460.0, Color(0.95, 0.78, 0.36, 0.28)))
 	var ch_specs := [
-		["Chapter 1  ·  Southern Air Temple  —  Master Tenzin", Color(0.62, 0.44, 0.16)],
-		["Chapter 2  ·  Northern Water Tribe  —  Chief Unalaq", Color(0.12, 0.42, 0.72)],
-		["Chapter 3  ·  Ba Sing Se  —  General Fong", Color(0.20, 0.44, 0.24)],
-		["Chapter 4  ·  Fire Nation Capital  —  Fire Lord Ozai", Color(0.66, 0.18, 0.12)],
-		["Chapter 5  ·  Republic City  —  Commander Tarlokk", Color(0.20, 0.30, 0.56)],
+		["Chapter 1  ·  Skyreach Monastery  —  Grandmaster Kaelen", Color(0.62, 0.44, 0.16)],
+		["Chapter 2  ·  Frostveil Citadel  —  High Warden Korrin", Color(0.12, 0.42, 0.72)],
+		["Chapter 3  ·  Stoneheart Bastion  —  Warlord Garrek", Color(0.20, 0.44, 0.24)],
+		["Chapter 4  ·  Cinderpeak Capital  —  Emperor Ignis", Color(0.66, 0.18, 0.12)],
+		["Chapter 5  ·  Harbor of Four Winds  —  Commander Vaelor", Color(0.20, 0.30, 0.56)],
 	]
 	for ci in ch_specs.size():
 		var ctitle: String = str(ch_specs[ci][0]) + ("   ✓ CLEARED" if GameState.is_chapter_cleared(ci) else "")

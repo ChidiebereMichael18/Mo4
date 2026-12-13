@@ -153,7 +153,7 @@ func apply_character_model(path: String) -> void:
 	if new_char == null:
 		return
 	new_char.name = "Character"
-	new_char.position.y = 0.16
+	new_char.position.y = 0.0
 	model.add_child(new_char)
 	var skel: Skeleton3D = new_char.find_child("Skeleton3D", true, false) as Skeleton3D
 	var anim_root: Node = skel.get_parent() if skel != null else new_char
@@ -1196,6 +1196,18 @@ func take_damage(amount: float, from_dir := Vector3.ZERO) -> void:
 	if guarding:
 		amount *= 0.2
 		from_dir *= 0.3
+	# If trapped in a Neck-High Rock Prison, ANY hit (kick/punch/blast!) SHATTERS the stone for bonus damage + knockdown!
+	var shattered_rock := false
+	if get_meta("earth_prison", null) != null and is_instance_valid(get_meta("earth_prison", null)):
+		shattered_rock = Fx.shatter_earth_prison(self, from_dir)
+		if shattered_rock:
+			frozen = 0.0
+			anim.speed_scale = 1.0
+			busy = false
+			current_anim = ""
+			amount += 18.0
+			if has_node("/root/Audio"):
+				get_node("/root/Audio").call("sfx", "earth2", global_position, 2.0, 0.05, 1.1)
 	health = maxf(0.0, health - amount)
 	recent_hits += 1
 	recent_hits_t = 2.4
@@ -1203,11 +1215,13 @@ func take_damage(amount: float, from_dir := Vector3.ZERO) -> void:
 	print("FIGHTER hit ", snappedf(amount, 0.1), " | hp ", snappedf(health, 0.1), " / ", max_health)
 	_popup(amount, he)
 	var flat := Vector3(from_dir.x, 0.0, from_dir.z)
-	knock += flat * (1.5 if light else 4.5)                # the push
+	knock += flat * (5.5 if shattered_rock else (1.5 if light else 4.5))   # big launch on stone shatter!
 	Fx.flash(model, he, get_tree())
 	flinch = 0.25 if light else 0.9                         # leans back (big, because the camera is far)
 	if health <= 0.0:
 		_die()
+	elif shattered_rock:
+		knock_down(from_dir)
 	elif frozen > 0.0:
 		pass
 	elif amount >= HEAVY_HIT and not guarding and not armor and not light:
@@ -1290,6 +1304,19 @@ func knock_down(dir := Vector3.ZERO) -> void:
 
 func _land_thud() -> void:
 	Fx.ring(get_parent(), global_position + Vector3(0, 0.1, 0), Color(1, 1, 1, 0.6), 2.2, 0.35)
+
+
+func encase_in_rock(duration := 4.2) -> void:
+	if dead or down:
+		return
+	frozen = maxf(frozen, duration)
+	guarding = false
+	attacking = false
+	busy = true
+	move_id += 1
+	anim.speed_scale = 0.0
+	velocity = Vector3.ZERO
+	Fx.earth_prison(self, duration)
 
 
 func _die() -> void:

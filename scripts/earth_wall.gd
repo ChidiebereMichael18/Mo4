@@ -10,6 +10,7 @@ extends "res://scripts/fire_wall.gd"
 
 var hp := 40.0
 var _broken := false
+var pillar_nodes: Array = []
 
 
 func _ready() -> void:
@@ -29,25 +30,62 @@ func _ready() -> void:
 	var visual := Node3D.new()
 	add_child(visual)
 
-	# Clean faceted multi-shard Avatar Earth Shield in ONE unified stone color!
+	# Earth Defense Shield: uses our sculpted Big Rock 1B (or Moon Rock) recolored to ONE unified warm stone color!
+	var wall_src: PackedScene = Fx.big_rock_scene if Fx.big_rock_scene != null else Fx.moon_rock_scene
+	if wall_src == null and not rocks.is_empty():
+		wall_src = rocks[0]
 	var pillars := 5
 	for i in pillars:
 		var t := float(i) / float(pillars - 1)
-		var arch := 1.0 - absf(t - 0.5) * 0.55
-		var rx := randf_range(0.62, 0.84)
-		var h := lerpf(2.05, 2.95, arch)
-		var rz := randf_range(0.42, 0.58)
-		var r: Node3D = Fx.make_faceted_rock(rx, h, rz, 6)
+		var arch := 1.0 - absf(t - 0.5) * 0.45
+		var w_size := randf_range(1.25, 1.55)
+		var h_mult := lerpf(1.20, 1.65, arch)
+		var r: Node3D = Fx.make_rock(wall_src, w_size, h_mult) if wall_src != null else Fx.make_faceted_rock(0.75, 2.4, 0.55, 6)
+		Fx.apply_earth_rock_color(r)
 		visual.add_child(r)
+		pillar_nodes.append(r)
 
-		var x := lerpf(-width * 0.36, width * 0.36, t)
-		r.rotation = Vector3(randf_range(-0.10, 0.10), randf_range(-0.25, 0.25), randf_range(-0.12, 0.12))
+		var rh: float = float(r.get_meta("h", 2.4))
+		var x := lerpf(-width * 0.40, width * 0.40, t)
+		r.rotation = Vector3(randf_range(-0.10, 0.10), randf() * TAU, randf_range(-0.10, 0.10))
 
-		var end := Vector3(x, -0.1, randf_range(-0.12, 0.12))
-		r.position = end + Vector3(0, -h - 0.6, 0)
+		var end := Vector3(x, -0.15, randf_range(-0.14, 0.14))
+		r.position = end + Vector3(0, -rh - 0.5, 0)
 
-		create_tween().tween_property(r, "position", end, 0.22) \
+		create_tween().tween_property(r, "position", end, 0.24) \
 			.set_delay(absf(t - 0.5) * 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func pick_and_pluck_pillar(from_pos: Vector3, aim_dir: Vector3, max_dist := 7.5) -> Dictionary:
+	# Lets the Earthbender aim at ANY individual pillar in their Earth Wall and punch JUST that one rock!
+	var best: Node3D = null
+	var best_dot := 0.72
+	var flat_aim := Vector3(aim_dir.x, 0.0, aim_dir.z).normalized()
+	for p in pillar_nodes:
+		if not is_instance_valid(p) or not (p is Node3D):
+			continue
+		var pn := p as Node3D
+		var to := pn.global_position - from_pos
+		var flat := Vector3(to.x, 0.0, to.z)
+		var dist := flat.length()
+		if dist < 0.4 or dist > max_dist:
+			continue
+		var d := flat.normalized().dot(flat_aim)
+		if d > best_dot:
+			best_dot = d
+			best = pn
+	if best == null:
+		return {}
+	var world_pos := best.global_position + Vector3(0.0, 1.1, 0.0)
+	pillar_nodes.erase(best)
+	best.queue_free()
+	var remaining := 0
+	for p in pillar_nodes:
+		if is_instance_valid(p):
+			remaining += 1
+	if remaining <= 0:
+		queue_free()
+	return {"pos": world_pos}
 
 
 func take_damage(amount: float, _from_dir := Vector3.ZERO) -> void:

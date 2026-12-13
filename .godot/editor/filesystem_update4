@@ -1,7 +1,6 @@
-res://scripts/bend.gd
+res://scripts/fighter.gd
 res://scripts/fx.gd
-res://scripts/japanese_theme.gd
 res://scripts/player.gd
-res://scripts/story_env.gd
+res://scripts/bend.gd
 res://scripts/earth_wall.gd
-res://scripts/spirit_arena.gd
+res://scripts/fireball.gd
