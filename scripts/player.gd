@@ -349,8 +349,8 @@ func _apply_selected_character() -> void:
 	if new_char == null:
 		return
 	new_char.name = "Character"
-	new_char.position.y = 0.0
 	model.add_child(new_char)
+	_align_feet_to_floor(new_char)
 	# Point Anim.root_node directly at the parent of Skeleton3D & clear mixer caches so animations never T-pose!
 	var skel: Skeleton3D = new_char.find_child("Skeleton3D", true, false) as Skeleton3D
 	var anim_root: Node = skel.get_parent() if skel != null else new_char
@@ -362,6 +362,25 @@ func _apply_selected_character() -> void:
 	hand = null
 	hand_l = null
 	foot = null
+
+
+func _align_feet_to_floor(char_root: Node3D) -> void:
+	# Automatically aligns any Mixamo character's feet/toes flush with y=0.0 so they never float OR sink!
+	var skel: Skeleton3D = char_root.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel == null:
+		char_root.position.y = 0.08
+		return
+	var min_y := 999.0
+	for bname in ["mixamorig_LeftToeBase", "mixamorig_RightToeBase", "LeftToeBase", "RightToeBase", "mixamorig_LeftFoot", "mixamorig_RightFoot", "LeftFoot", "RightFoot"]:
+		var bi := skel.find_bone(bname)
+		if bi >= 0:
+			var y := skel.get_bone_global_rest(bi).origin.y * skel.scale.y
+			if y < min_y:
+				min_y = y
+	if min_y < 900.0:
+		char_root.position.y = clampf(-min_y + 0.07, 0.02, 0.24)
+	else:
+		char_root.position.y = 0.08
 
 
 func _ensure_bone_markers() -> void:

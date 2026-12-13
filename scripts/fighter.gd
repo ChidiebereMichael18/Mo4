@@ -153,9 +153,19 @@ func apply_character_model(path: String) -> void:
 	if new_char == null:
 		return
 	new_char.name = "Character"
-	new_char.position.y = 0.0
 	model.add_child(new_char)
 	var skel: Skeleton3D = new_char.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel != null:
+		var min_y := 999.0
+		for bname in ["mixamorig_LeftToeBase", "mixamorig_RightToeBase", "LeftToeBase", "RightToeBase", "mixamorig_LeftFoot", "mixamorig_RightFoot", "LeftFoot", "RightFoot"]:
+			var bi := skel.find_bone(bname)
+			if bi >= 0:
+				var y := skel.get_bone_global_rest(bi).origin.y * skel.scale.y
+				if y < min_y:
+					min_y = y
+		new_char.position.y = clampf(-min_y + 0.17, 0.14, 0.24) if min_y < 900.0 else 0.16
+	else:
+		new_char.position.y = 0.16
 	var anim_root: Node = skel.get_parent() if skel != null else new_char
 	anim.root_node = anim.get_path_to(anim_root)
 	# Retarget all clips in this instance's AnimationLibrary to the new skeleton name
