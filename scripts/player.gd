@@ -213,7 +213,8 @@ func _ready() -> void:
 	spring.collision_mask = 1
 	spring.add_excluded_object(get_rid())
 	spring.spring_length = cam_min_dist
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not GameState.touch_enabled():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _get_ref_hips_y() -> float:
@@ -961,6 +962,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_guard_end()
 
 	if event is InputEventMouseButton:
+		if touch_mode or GameState.touch_enabled():
+			return
 		if event.pressed:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -2587,7 +2590,8 @@ func _setup_camera_rig() -> void:
 	spring.collision_mask = 1
 	spring.add_excluded_object(get_rid())
 	spring.spring_length = maxf(cam_min_dist, 6.5)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not GameState.touch_enabled():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _on_anim_finished(anim_name: StringName) -> void:

@@ -60,14 +60,17 @@ func _release_all() -> void:
 func _buttons() -> Dictionary:
 	var s := _screen_size()
 	var a := Vector2(s.x - 118.0, s.y - 118.0)
-	# Just 4 clean combat buttons in a comfortable thumb arc (+ tiny Pause & Element pills at top)
+	# 4 clean core combat buttons (LIGHT, HEAVY, SHIELD, JUMP) + SPECIAL pops up ONLY when ready!
 	var out := {
 		"light":   {"pos": a,                        "r": 58.0, "label": "LIGHT",  "color": Color(0.80, 0.30, 0.12), "size": 17},
 		"heavy":   {"pos": a + Vector2(-124, 16),    "r": 46.0, "label": "HEAVY",  "color": Color(0.64, 0.18, 0.18), "size": 14},
-		"special": {"pos": a + Vector2(-94, -98),    "r": 46.0, "label": "SPEC",   "color": Color(0.28, 0.36, 0.80), "size": 14},
-		"guard":   {"pos": a + Vector2(22, -124),    "r": 44.0, "label": "SHIELD", "color": Color(0.14, 0.50, 0.64), "size": 13},
+		"guard":   {"pos": a + Vector2(-94, -98),    "r": 45.0, "label": "SHIELD", "color": Color(0.14, 0.50, 0.64), "size": 13},
+		"jump":    {"pos": a + Vector2(24, -124),    "r": 44.0, "label": "JUMP",   "color": Color(0.22, 0.52, 0.36), "size": 14},
 		"pause":   {"pos": Vector2(s.x - 44.0, 44.0),"r": 24.0, "label": "II",     "color": Color(0.16, 0.18, 0.24), "size": 16},
 	}
+	# SPECIAL pops up glowing ONLY when off cooldown, and disappears cleanly while cooling down!
+	if is_instance_valid(player) and float(player.get("special_cd")) <= 0.05:
+		out["special"] = {"pos": a + Vector2(-196, -64), "r": 44.0, "label": "SPEC!", "color": Color(0.32, 0.42, 0.92), "size": 14}
 	# 4 quick-tap Element Switcher pills along top-right
 	var el_names := ["AIR", "WTR", "ERT", "FIR"]
 	var el_cols := [Color(0.34, 0.62, 0.86), Color(0.10, 0.48, 0.88), Color(0.56, 0.42, 0.20), Color(0.84, 0.26, 0.12)]
@@ -149,6 +152,10 @@ func _up(i: int) -> void:
 		return
 	var kind: String = str(touches[i]["kind"])
 	if kind == "stick":
+		# Quick flick of the movement joystick triggers an acrobatic Dodge / Somersault!
+		var held_ms := Time.get_ticks_msec() - int(touches[i]["t"])
+		if held_ms < 200 and stick_raw_len >= 0.62 and not stick_surfing:
+			_call("_dodge")
 		stick_index = -1
 		stick_vec = Vector2.ZERO
 		stick_raw_len = 0.0
@@ -181,6 +188,8 @@ func _press(b: String) -> void:
 			_call("_special")
 		"guard":
 			_call("_guard_start")
+		"jump":
+			_jump()
 		"pause":
 			MatchManager._toggle_pause()
 

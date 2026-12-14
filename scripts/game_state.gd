@@ -48,6 +48,8 @@ var time_of_day := 0        # 0 auto (mix of day & night), 1 day, 2 night
 var chapters_cleared: Array = []
 
 func _ready() -> void:
+	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
+		quality = 0   # Smooth 60 FPS default on phones (can still raise in Settings!)
 	load_settings()
 	apply_settings()
 
