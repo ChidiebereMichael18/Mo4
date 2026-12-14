@@ -9,3 +9,5 @@ res://scripts/game_state.gd
 res://scripts/menu.gd
 res://scripts/dojo.gd
 res://scripts/dojo_hall.gd
+res://scripts/audio.gd
+res://scripts/story_env.gd

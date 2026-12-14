@@ -1401,6 +1401,7 @@ func _start_glide() -> void:
 			var scene := _earth_rock_scene()
 			if scene != null:
 				var slab := Fx.make_slab(scene, 1.5, 0.25)
+				Fx.apply_earth_rock_color(slab)
 				slab.rotation.y = randf() * TAU
 				model.add_child(slab)
 				ride_lift = 0.25
@@ -2074,11 +2075,11 @@ func _water_ring_barrage() -> void:
 		anim.speed_scale = 1.0
 		anim.play(clip, 0.08, 1.2)
 
-	# Summon the rotating ocean-blue water ring around the bender's hands/body
-	var ring_vfx: Node3D = Fx.water_float(model, 0.30)
+	# Summon the thick swirling Katara-style ocean-blue Water Ring encircling the waterbender!
+	var ring_vfx: Node3D = Fx.water_encircle_ring(model)
 	if has_node("/root/Audio"):
 		get_node("/root/Audio").call("sfx", "water", global_position, 0.5, 0.05, 1.6)
-	Fx.ring(get_parent(), global_position + Vector3(0.0, 0.1, 0.0), Color(0.18, 0.72, 1.0, 0.78), 2.8, 0.35)
+	Fx.ring(get_parent(), global_position + Vector3(0.0, 0.1, 0.0), Color(0.18, 0.72, 1.0, 0.78), 3.4, 0.35)
 
 	await get_tree().create_timer(0.32).timeout
 	if dead or down or frozen > 0.0 or move_id != my:

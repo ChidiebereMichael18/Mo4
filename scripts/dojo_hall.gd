@@ -69,6 +69,7 @@ static func build(parent: Node3D) -> void:
 	var wall_h := 16.0
 
 	# 1. Bright Smooth Warm Sandstone Floor + Center Four-Elements Medallion
+	Fx.ground_crater_color = Color(0.38, 0.25, 0.14)
 	StoryEnv._solid_box(parent, Vector3(0.0, -0.6, 0.0), Vector3(half * 2.0 + 4.0, 1.2, half * 2.0 + 4.0), floor_mat)
 	_build_center_medallion(parent, gold)
 

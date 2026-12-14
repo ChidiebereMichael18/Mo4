@@ -521,6 +521,7 @@ static func build_chapter(parent: Node3D, ch: Dictionary, chapter_idx: int) -> v
 	JapaneseTheme.apply_sky_lighting(parent, Vector3(0.0, 4.0, -60.0), chapter_idx, is_day)
 
 	var lcol: Color = ch.get("lantern_color", Color(1.0, 0.68, 0.22))
+	Fx.ground_crater_color = ch.get("floor_color", Color(0.46, 0.42, 0.36))
 
 	# Nation-specific material palettes (rich carved stone, lacquer wood, glazed tile roofs, warm shoji windows)
 	var floor_mat: Material

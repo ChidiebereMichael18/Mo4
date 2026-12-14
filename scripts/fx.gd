@@ -16,6 +16,7 @@ static var water_mat: Material          # the water stream material
 static var rock_scenes: Array = []      # boulder model for thrown Earth shots
 static var big_rock_scene: PackedScene  # Big Rock 1B monolith for Earth Shield & Heavy
 static var moon_rock_scene: PackedScene # Moon Rock sculpted organic rock for Light, Stomp & Surf
+static var ground_crater_color := Color(0.52, 0.46, 0.40) # Auto-matched to each arena/story floor color!
 
 
 static func setup(elements: Array, defenses: Array) -> void:
@@ -599,6 +600,9 @@ static func slam_crater(parent: Node, pos: Vector3) -> void:
 	burst(parent, pos + Vector3(0.0, 0.25, 0.0), 2, true, 0, false)
 	if parent.has_node("/root/Audio"):
 		parent.get_node("/root/Audio").call("sfx", "earth", pos, -1.5, 0.10, 0.85)
+	var crater_mat := StandardMaterial3D.new()
+	crater_mat.albedo_color = ground_crater_color
+	crater_mat.roughness = 0.85
 	var count := 7
 	for i in count:
 		var ang := TAU * float(i) / float(count) + randf_range(-0.18, 0.18)
@@ -606,6 +610,10 @@ static func slam_crater(parent: Node, pos: Vector3) -> void:
 		var w := randf_range(0.55, 0.92)
 		var hm := randf_range(0.85, 1.30)
 		var rock := _spawn_real_rock(w, hm)
+		for rm in rock.find_children("*", "MeshInstance3D", true, false):
+			var rmi := rm as MeshInstance3D
+			if rmi != null:
+				rmi.material_override = crater_mat
 		var rh: float = float(rock.get_meta("h", 0.9))
 		parent.add_child(rock)
 		rock.global_position = Vector3(pos.x + cos(ang) * dist, pos.y - rh, pos.z + sin(ang) * dist)
@@ -1546,8 +1554,88 @@ static func water_dodge_burst(parent: Node, pos: Vector3) -> void:
 	ring(parent, pos + Vector3(0.0, 0.1, 0.0), Color(0.25, 0.78, 1.0, 0.8), 2.5, 0.28)
 
 
+static func apply_ice_crystal_mat(node: Node) -> void:
+	var imat := _ice_crystal_mat()
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi != null:
+			mi.material_override = imat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func water_encircle_ring(model: Node3D) -> Node3D:
+	# Iconic Katara / Pakku thick swirling ocean-blue water ring encircling the waterbender!
+	var holder := Node3D.new()
+	holder.name = "WaterEncircleRing"
+	holder.position.y = 1.18
+	model.add_child(holder)
+
+	var main_ring := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 1.46
+	tor.outer_radius = 2.02
+	tor.rings = 48
+	tor.ring_segments = 24
+	main_ring.mesh = tor
+	main_ring.material_override = _water_ribbon_mat(3.6, false)
+	main_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	main_ring.scale = Vector3(1.0, 0.72, 1.0)
+	holder.add_child(main_ring)
+
+	# Secondary inner white-foam crest swirling slightly tilted for lush liquid volume
+	var foam_ring := MeshInstance3D.new()
+	var ftor := TorusMesh.new()
+	ftor.inner_radius = 1.62
+	ftor.outer_radius = 1.92
+	ftor.rings = 40
+	ftor.ring_segments = 16
+	foam_ring.mesh = ftor
+	foam_ring.material_override = _water_ribbon_mat(5.2, true)
+	foam_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foam_ring.rotation_degrees = Vector3(8.0, 0.0, -6.0)
+	holder.add_child(foam_ring)
+
+	var tw := holder.create_tween().set_loops()
+	tw.tween_property(holder, "rotation:y", TAU, 1.35).as_relative()
+	holder.scale = Vector3(0.15, 0.15, 0.15)
+	var stw := holder.create_tween()
+	stw.tween_property(holder, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return holder
+
+
+static func make_ice_crystal_shard(radius: float, height: float) -> MeshInstance3D:
+	# Razor-sharp beveled hexagonal glacier ice crystal spire (true sharp crystal geometry — NOT rocks, NOT smooth cones!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 6
+	var base_pts: Array[Vector3] = []
+	var shoulder_pts: Array[Vector3] = []
+	var sh_y := height * 0.64
+	for i in sides:
+		var a := TAU * float(i) / float(sides)
+		var oval := 1.0 if (i % 2 == 0) else 0.72   # crisp chisel-blade cross section!
+		base_pts.append(Vector3(cos(a) * radius * oval, 0.0, sin(a) * radius * 0.78))
+		shoulder_pts.append(Vector3(cos(a) * radius * 0.62 * oval, sh_y, sin(a) * radius * 0.50))
+	var tip := Vector3(0.0, height, 0.0)
+	var add_tri := func(p0: Vector3, p1: Vector3, p2: Vector3):
+		var n := (p1 - p0).cross(p2 - p0).normalized()
+		st.set_normal(n); st.add_vertex(p0)
+		st.set_normal(n); st.add_vertex(p1)
+		st.set_normal(n); st.add_vertex(p2)
+	for i in sides:
+		var j := (i + 1) % sides
+		add_tri.call(base_pts[i], base_pts[j], shoulder_pts[j])
+		add_tri.call(base_pts[i], shoulder_pts[j], shoulder_pts[i])
+		add_tri.call(shoulder_pts[i], shoulder_pts[j], tip)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _ice_crystal_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 static func to_water_shield(root: Node3D) -> void:
-	# Korra Phase-Shift Barrier: surging curved water wall that flash-freezes into jagged translucent crystal ice slabs!
+	# Razor-Sharp Crystalline Ice Shield: 9 overlapping beveled glacier spires curving in a protective arc!
 	for n in root.get_children():
 		if n is CollisionShape3D:
 			continue
@@ -1558,24 +1646,16 @@ static func to_water_shield(root: Node3D) -> void:
 	holder.name = "KorraIceWaterWall"
 	root.add_child(holder)
 
-	# 7 jagged crystal ice slabs arranged in a protective crescent arc
-	var imat := _ice_crystal_mat()
-	for i in 7:
-		var t := float(i) / 6.0
-		var ang := lerpf(-0.95, 0.95, t)
-		var h := lerpf(2.1, 3.25, sin(t * PI))
-		var slab := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.08
-		cm.bottom_radius = 0.42
-		cm.height = h
-		cm.radial_segments = 6
-		slab.mesh = cm
-		slab.material_override = imat
-		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		slab.position = Vector3(sin(ang) * 2.1, h * 0.46, -cos(ang) * 0.75 + 0.55)
-		slab.rotation = Vector3(randf_range(-0.12, 0.12), ang, randf_range(-0.1, 0.1))
-		holder.add_child(slab)
+	for i in 9:
+		var t := float(i) / 8.0
+		var ang := lerpf(-0.92, 0.92, t)
+		var arch := sin(t * PI)
+		var h := lerpf(1.75, 3.25, arch)
+		var r := lerpf(0.32, 0.48, arch)
+		var shard := make_ice_crystal_shard(r, h)
+		shard.position = Vector3(sin(ang) * 2.25, -0.08, -cos(ang) * 0.80 + 0.60)
+		shard.rotation = Vector3(randf_range(-0.14, 0.14), ang, randf_range(-0.14, 0.14))
+		holder.add_child(shard)
 
 	# Orbiting liquid water ribbon guarding the ice wall (signature Water -> Ice phase shift!)
 	var rmat := _water_ribbon_mat(3.8, false)
@@ -1939,47 +2019,23 @@ static func ice_wave_line(parent: Node, start: Vector3, dir: Vector3, shooter: N
 			if not is_instance_valid(parent) or not parent.is_inside_tree():
 				return
 			var frac := float(idx) / maxf(float(steps - 1), 1.0)
-			var h := lerpf(1.9, 4.1, frac)
-
-			# Frozen ice floor trail patch
-			var patch := MeshInstance3D.new()
-			var pc := CylinderMesh.new()
-			pc.top_radius = lerpf(0.95, 1.55, frac)
-			pc.bottom_radius = pc.top_radius * 1.1
-			pc.height = 0.08
-			pc.radial_segments = 10
-			patch.mesh = pc
-			patch.material_override = patch_mat
-			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			parent.add_child(patch)
-			patch.global_position = Vector3(p.x, start.y + 0.04, p.z)
-			var ptw := patch.create_tween()
-			ptw.tween_interval(1.1)
-			ptw.tween_property(patch, "scale", Vector3(0.05, 1.0, 0.05), 0.35)
-			ptw.tween_callback(patch.queue_free)
-
-			# 3-spike jagged ice cluster erupting angled forward along the trail
+			var h := lerpf(1.65, 3.35, frac)
+			var r := lerpf(0.26, 0.42, frac)
+			# Razor-sharp beveled hexagonal glacier crystal clusters bursting forward out of the floor!
 			for k in 3:
-				var col := MeshInstance3D.new()
-				var cyl := CylinderMesh.new()
-				cyl.top_radius = 0.0
-				cyl.bottom_radius = randf_range(0.30, 0.52) if k == 0 else randf_range(0.20, 0.34)
-				var kh := h if k == 0 else h * randf_range(0.55, 0.78)
-				cyl.height = kh
-				cyl.radial_segments = 6
-				col.mesh = cyl
-				col.material_override = mat
-				col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				parent.add_child(col)
-				var off_s: Vector3 = Vector3.ZERO if k == 0 else (side * (-0.65 if k == 1 else 0.65))
+				var kh := h if k == 0 else h * randf_range(0.52, 0.76)
+				var kr := r if k == 0 else r * 0.72
+				var shard := make_ice_crystal_shard(kr, kh)
+				parent.add_child(shard)
+				var off_s: Vector3 = Vector3.ZERO if k == 0 else (side * (-0.58 if k == 1 else 0.58))
 				var sp_pos: Vector3 = p + off_s
-				col.global_position = Vector3(sp_pos.x, start.y - kh * 0.5, sp_pos.z)
-				col.rotation = Vector3(flat.z * 0.28 + randf_range(-0.15, 0.15), randf() * TAU, -flat.x * 0.28 + randf_range(-0.15, 0.15))
-				var tw := col.create_tween()
-				tw.tween_property(col, "global_position:y", start.y + kh * 0.44, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				tw.tween_interval(0.75)
-				tw.tween_property(col, "global_position:y", start.y - kh * 0.65, 0.26)
-				tw.tween_callback(col.queue_free)
+				shard.global_position = Vector3(sp_pos.x, start.y - kh, sp_pos.z)
+				shard.rotation = Vector3(flat.z * 0.34 + randf_range(-0.14, 0.14), atan2(flat.x, flat.z) + randf_range(-0.4, 0.4), -flat.x * 0.34 + randf_range(-0.14, 0.14))
+				var tw := shard.create_tween()
+				tw.tween_property(shard, "global_position:y", start.y - 0.10, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_interval(0.72)
+				tw.tween_property(shard, "global_position:y", start.y - kh - 0.2, 0.24)
+				tw.tween_callback(shard.queue_free)
 
 			ring(parent, Vector3(p.x, start.y + 0.08, p.z), Color(0.55, 0.90, 1.0, 0.78), 2.2, 0.28)
 			if idx % 3 == 2 and is_instance_valid(shooter) and shooter.has_node("/root/Audio"):

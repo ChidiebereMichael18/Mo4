@@ -50,6 +50,7 @@ func _ready() -> void:
 	add_child(sea)
 
 	# 2. Wide-Open Lower Central Combat Courtyard (y = 0.0, 96m x 96m — spacious & never cramped!)
+	Fx.ground_crater_color = Color(0.50, 0.44, 0.39)
 	StoryEnv._solid_box(self, Vector3(0.0, -0.6, 0.0), Vector3(96.0, 1.2, 96.0), floor_mat)
 
 	# Center Golden Spirit Ring inlaid on the lower floor
